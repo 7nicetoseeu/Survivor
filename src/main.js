@@ -782,6 +782,8 @@ export class Game {
             const onKey = (e) => {
                 if (!this.tutorial.active) return;
                 if (e.key === 'Escape') {
+                    // Step 5 explicitly instructs pressing P or Esc to pause & finish.
+                    if (this.tutorial.currentStep?.id === 'pause') return;
                     e.preventDefault();
                     this.tutorial.skip();
                     this._renderTutorialBanner();
