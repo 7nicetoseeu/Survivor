@@ -782,8 +782,6 @@ export class Game {
             const onKey = (e) => {
                 if (!this.tutorial.active) return;
                 if (e.key === 'Escape') {
-                    // Step 5 explicitly instructs pressing P or Esc to pause & finish.
-                    if (this.tutorial.currentStep?.id === 'pause') return;
                     e.preventDefault();
                     this.tutorial.skip();
                     this._renderTutorialBanner();
@@ -865,6 +863,10 @@ export class Game {
                     <button id="tutorialStayClassicBtn" class="btn ghost">${_t('tutorialStayClassic')}</button>
                 </div>
             </div>`;
+        if (this.state === GameState.PLAYING) {
+            this.state = GameState.PAUSED;
+            this._pauseStartedAt = performance.now();
+        }
         overlay.style.display = 'flex';
         overlay.querySelector('#tutorialEnterChaosBtn')?.addEventListener('click', () => {
             overlay.style.display = 'none';
@@ -877,7 +879,20 @@ export class Game {
         overlay.querySelector('#tutorialStayClassicBtn')?.addEventListener('click', () => {
             overlay.style.display = 'none';
             if (this.state === GameState.PAUSED) {
-                this.togglePause();
+                this.ui.hidePause();
+                this.state = GameState.PLAYING;
+                this.audio.startMusic();
+                this.lastTime = performance.now();
+                if (this._pauseStartedAt) {
+                    const paused = performance.now() - this._pauseStartedAt;
+                    if (paused > 0 && Number.isFinite(paused)) {
+                        if (this.speedrunStart) this.speedrunStart += paused;
+                        if (this._runStartWallClock) this._runStartWallClock += paused;
+                    }
+                    this._pauseStartedAt = 0;
+                }
+                cancelAnimationFrame(this.raf);
+                this._scheduleFrame();
             }
         });
     }
@@ -1591,12 +1606,6 @@ export class Game {
             // tell what just happened from the haptic alone.
             this.haptics?.levelUp();
             this._announce(`Level ${this.player.level}! Choose an upgrade.`);
-            // iter-15: notify the tutorial state machine — its "level up"
-            // step waits for exactly this event.
-            if (this.tutorial?.active) {
-                this.tutorial.notifyLevelUp();
-                this._renderTutorialBanner();
-            }
             this.ui.showLevelUp(this.player, (choice) => {
                 if (this.ui.showingPreviewGuide) {
                     this.save.flags.weaponPreviewSeen = true;
@@ -1691,6 +1700,10 @@ export class Game {
         }
         this.ui.hideLevelUp();
         this.state = GameState.PLAYING;
+        if (this.tutorial?.active) {
+            this.tutorial.notifyLevelUp();
+            this._renderTutorialBanner();
+        }
         if(this.rewardQueue?.length)this._maybeTriggerLevelUp();
         this.lastTime = performance.now();
     }

@@ -27,10 +27,10 @@ test.beforeEach(() => {
 // Tutorial state machine
 // ---------------------------------------------------------------------------
 
-test('iter15 tutorial: 5 steps in the documented order', () => {
+test('iter15 tutorial: 4 steps in the documented order', () => {
     const ids = TUTORIAL_STEPS.map((s) => s.id);
-    assert.deepEqual(ids, ['move', 'autoAttack', 'pickupExp', 'levelUp', 'pause']);
-    assert.equal(TutorialState.TOTAL_STEPS, 5);
+    assert.deepEqual(ids, ['move', 'autoAttack', 'pickupExp', 'levelUp']);
+    assert.equal(TutorialState.TOTAL_STEPS, 4);
 });
 
 test('iter15 tutorial: starts inactive, currentStep is null', () => {
@@ -80,7 +80,7 @@ test('iter15 tutorial: autoAttack auto-advances after 1.5s of gameplay', () => {
     assert.equal(ts.currentStep.id, 'pickupExp');
 });
 
-test('iter15 tutorial: orb / level-up / pause notifications advance the right step', () => {
+test('iter15 tutorial: orb / level-up notifications advance the right step', () => {
     const ts = new TutorialState();
     ts.start();
     ts.advance(); // → autoAttack
@@ -89,8 +89,6 @@ test('iter15 tutorial: orb / level-up / pause notifications advance the right st
     ts.notifyOrbPickup();
     assert.equal(ts.currentStep.id, 'levelUp');
     ts.notifyLevelUp();
-    assert.equal(ts.currentStep.id, 'pause');
-    ts.notifyPause();
     assert.equal(ts.completed, true);
     assert.equal(ts.active, false);
 });

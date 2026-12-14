@@ -26,7 +26,7 @@
 export const TUTORIAL_STEPS = [
     {
         id: 'move',
-        title: 'Step 1 / 5 — Move',
+        title: 'Step 1 / 4 — Move',
         body: 'Use WASD or arrow keys to walk. On touch devices, drag the joystick on the lower-left.',
         // Counted as done once the player has held a non-zero move vector for
         // ~0.4 s of game time. Prevents a stuck-key from advancing instantly.
@@ -34,27 +34,21 @@ export const TUTORIAL_STEPS = [
     },
     {
         id: 'autoAttack',
-        title: 'Step 2 / 5 — Auto-Attack',
+        title: 'Step 2 / 4 — Auto-Attack',
         body: "You don't fire manually. Stand near an enemy and your starter weapon swings on its own.",
         thresholdSeconds: 1.5
     },
     {
         id: 'pickupExp',
-        title: 'Step 3 / 5 — Pick up XP',
+        title: 'Step 3 / 4 — Pick up XP',
         body: 'Defeated enemies drop green orbs. Walk over one to gain experience.',
         thresholdOrbs: 1
     },
     {
         id: 'levelUp',
-        title: 'Step 4 / 5 — Level Up',
-        body: 'Filling the XP bar opens the upgrade menu. Pick one — it sticks for the whole run.',
+        title: 'Step 4 / 4 — Level Up',
+        body: 'Filling the XP bar opens the upgrade menu. Pick one to complete the tutorial.',
         thresholdLevelUps: 1
-    },
-    {
-        id: 'pause',
-        title: 'Step 5 / 5 — Pause',
-        body: 'Press P or Esc to pause. Esc closes most overlays too. Press it now to finish.',
-        thresholdPauses: 1
     }
 ];
 

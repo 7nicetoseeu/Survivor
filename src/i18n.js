@@ -118,7 +118,7 @@ const STRINGS = {
         howToBody4: 'Hit P or Esc to pause, M to mute, H to see this list any time.',
         gotIt: 'Got it',
         // iter-15: tutorial / replay / critical flash
-        tutorialOffer: 'Welcome! Take a quick 5-step tutorial?',
+        tutorialOffer: 'Welcome! Take a quick 4-step tutorial?',
         tryTutorial: 'Try Tutorial',
         skipTutorial: 'Skip',
         tutorialSkipHint: 'Press Esc to skip.',
@@ -364,18 +364,18 @@ const STRINGS = {
         ach_pacifist_provoked_desc:
             'Survived 60 seconds with zero kills — let the world do the work. Unlocks a special boss title.',
         // Tutorial steps
-        tutorial_move_title: 'Step 1 / 5 — Move',
+        tutorial_move_title: 'Step 1 / 4 — Move',
         tutorial_move_body:
             'Use WASD or arrow keys to walk. On touch devices, drag the joystick on the lower-left.',
-        tutorial_autoAttack_title: 'Step 2 / 5 — Auto-Attack',
+        tutorial_autoAttack_title: 'Step 2 / 4 — Auto-Attack',
         tutorial_autoAttack_body:
             "You don't fire manually. Stand near an enemy and your starter weapon swings on its own.",
-        tutorial_pickupExp_title: 'Step 3 / 5 — Pick up XP',
+        tutorial_pickupExp_title: 'Step 3 / 4 — Pick up XP',
         tutorial_pickupExp_body:
             'Pick up green crystals for XP. Dodge red fireballs.',
-        tutorial_levelUp_title: 'Step 4 / 5 — Level Up',
+        tutorial_levelUp_title: 'Step 4 / 4 — Level Up',
         tutorial_levelUp_body:
-            'Filling the XP bar opens the upgrade menu. Pick one — it sticks for the whole run.',
+            'Filling the XP bar opens the upgrade menu. Pick one to complete the tutorial.',
         tutorial_pause_title: 'Step 5 / 5 — Pause',
         tutorial_pause_body:
             'Press P or Esc to pause. Esc closes most overlays too. Press it now to finish.'
@@ -484,7 +484,7 @@ const STRINGS = {
         howToBody4: '随时按 P/Esc 暂停、M 静音、H 显示此说明。',
         gotIt: '知道了',
         // iter-15
-        tutorialOffer: '欢迎！想先来个 5 步教学吗？',
+        tutorialOffer: '欢迎！想先来个 4 步教学吗？',
         tryTutorial: '开始教学',
         skipTutorial: '跳过',
         tutorialSkipHint: '按 Esc 跳过。',
@@ -725,14 +725,14 @@ const STRINGS = {
         ach_pacifist_provoked_name: '和平主义者',
         ach_pacifist_provoked_desc: '0 击杀存活 60 秒，解锁特殊 Boss 称号。',
         // 新手教学步骤
-        tutorial_move_title: '第 1 / 5 步 — 移动',
+        tutorial_move_title: '第 1 / 4 步 — 移动',
         tutorial_move_body: '使用 WASD 或方向键移动。触屏设备可拖动左下角摇杆。',
-        tutorial_autoAttack_title: '第 2 / 5 步 — 自动攻击',
+        tutorial_autoAttack_title: '第 2 / 4 步 — 自动攻击',
         tutorial_autoAttack_body: '无需手动开火，靠近敌人时初始武器会自动攻击。',
-        tutorial_pickupExp_title: '第 3 / 5 步 — 拾取经验',
+        tutorial_pickupExp_title: '第 3 / 4 步 — 拾取经验',
         tutorial_pickupExp_body: '拾取青绿色晶石获得经验，注意躲开带尾迹的红色火球。',
-        tutorial_levelUp_title: '第 4 / 5 步 — 升级强化',
-        tutorial_levelUp_body: '经验条满后会弹出升级界面，选择一项强化，本局持续生效。',
+        tutorial_levelUp_title: '第 4 / 4 步 — 升级强化',
+        tutorial_levelUp_body: '经验条满后会弹出升级界面，任选一项强化即可完成教学。',
         tutorial_pause_title: '第 5 / 5 步 — 暂停游戏',
         tutorial_pause_body: '按 P 或 Esc 可随时暂停（Esc 也可关闭弹窗）。现在按一下完成教学。'
     }
