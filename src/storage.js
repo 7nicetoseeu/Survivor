@@ -73,7 +73,7 @@ const DEFAULT_SAVE = {
     // /howtoplay overlay; we only auto-show it for new players.
     // iter-14 adds `pwaPromptSeen` so the install pop-up only floats once.
     // iter-15 adds `tutorialDone` so the 5-step tutorial only auto-offers once.
-    flags: { howToSeen: false, pwaPromptSeen: false, tutorialDone: false }
+    flags: { howToSeen: false, pwaPromptSeen: false, tutorialDone: false, weaponPreviewSeen: false }
 };
 
 let memoryFallback = null;

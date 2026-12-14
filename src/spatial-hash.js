@@ -109,6 +109,17 @@ export class SpatialHash {
     findNearest(x, y, maxRange) {
         let best = null;
         let bestD = maxRange;
+        // Large homing ranges span mostly empty cells. Scan occupied buckets
+        // directly instead of allocating keys for every cell in the arena.
+        if (maxRange / this.cell > 10) {
+            for (const bucket of this.map.values()) {
+                for (const e of bucket) {
+                    const d = Math.hypot(e.x - x, e.y - y);
+                    if (d < bestD) { bestD = d; best = e; }
+                }
+            }
+            return best;
+        }
         for (const e of this.queryRect(x, y, maxRange)) {
             const d = Math.hypot(e.x - x, e.y - y);
             if (d < bestD) {

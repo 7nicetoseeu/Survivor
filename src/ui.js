@@ -1,3 +1,5 @@
+import { locked, text, mutationName, blessingName, deathText } from './run-rules.js';
+import { Weapon } from './weapons.js';
 /**
  * @module ui
  * @description All DOM-side glue — HUD, menus, settings panel, achievement
@@ -13,6 +15,9 @@
  */
 
 import { ACHIEVEMENTS, PASSIVES, STARTING_MODES, SYNERGIES, WEAPONS } from './data.js';
+import { drawHero, drawFoe, bossColors } from './portraits.js';
+import { weaponPreview } from './upgrade-preview.js';
+import { HudInfo } from './hud-info.js';
 import { CONFIG } from './config.js';
 import { t, setLocale, availableLocales } from './i18n.js';
 import { getStage, listStages } from './stages.js';
@@ -51,6 +56,7 @@ export class UI {
             'finalLevel',
             'levelUpMenu',
             'upgradeOptions',
+            'upgradeHint',
             'pauseMenu',
             'settingsMenu',
             'fpsCounter',
@@ -68,6 +74,7 @@ export class UI {
             'howToPlayScreen',
             'btnStageChip',
             'buildModePicker',
+            'endlessHud',
             'bossHud',
             'bossHudName',
             'bossHudFill'
@@ -224,10 +231,12 @@ export class UI {
 
     /** Keyboard-shortcuts help overlay. Mirrors the H hotkey. */
     showHelp(onClose) {
+        this.hudInfo?.hide();
         const m = this.els.helpScreen;
         if (!m) return;
         const rows = [
             ['WASD / ←↑↓→', t('helpKeyMove')],
+            ['1 / 2 / 3', t('upgradeSelect')],
             ['P / Esc', t('helpKeyPause')],
             ['M', t('helpKeyMute')],
             ['H / ?', t('helpKeyHelp')],
@@ -379,8 +388,11 @@ export class UI {
                 Array.isArray(r.weapons) && r.weapons.length
                     ? r.weapons.map((id) => t(`weapon_${id}_name`) || id).join(' + ')
                     : '—';
+            const result = Number.isInteger(r.endlessRound) && r.endlessRound > 0
+                ? text(`无尽 ${r.endlessRound}`, `Endless ${r.endlessRound}`)
+                : r.cleared ? text('通关', 'Cleared') : '';
             const nh = r.noHit ? `<span class="no-hit">${t('noHit')}</span>` : '';
-            return `<div class="hs-row wide"><span>${i + 1}</span><span>${mm}:${ss}</span><span>Lv.${r.level ?? 1}</span><span>${r.kills ?? 0}</span><span class="weapons">${ws}</span><span>${dstr}</span><span>${nh}</span></div>`;
+            return `<div class="hs-row wide"><span>${i + 1}</span><span>${mm}:${ss}${result ? `<small class="score-result">${result}</small>` : ''}</span><span>Lv.${r.level ?? 1}</span><span>${r.kills ?? 0}</span><span class="weapons">${ws}</span><span>${dstr}</span><span>${nh}</span></div>`;
         };
         const renderSpeedRow = (r, i) => {
             const ms = r.timeMs || 0;
@@ -407,7 +419,7 @@ export class UI {
         };
         m.innerHTML = `
             <div class="overlay-card leaderboard-card">
-                <h2>${t('leaderboard')}</h2>
+                <h2>${t(this.game.scoreMode==='chaos'?'chaosBoard':'classicBoard')}</h2>
                 <section class="lb-section">
                     <h3>${t('highScores')} (${normalScores.length})</h3>
                     <div class="hs-list scroll">
@@ -419,7 +431,7 @@ export class UI {
                         }
                     </div>
                 </section>
-                <section class="lb-section">
+                <section class="lb-section" hidden>
                     <h3>${t('speedrun')} (${speedrunScores.length})</h3>
                     <div class="hs-list scroll">
                         ${
@@ -509,7 +521,18 @@ export class UI {
         const p = game.player;
         this.els.hp.textContent = Math.ceil(p.hp);
         this.els.maxHp.textContent = Math.ceil(p.maxHp);
-        this.els.hpBar.style.width = Math.max(0, (p.hp / p.maxHp) * 100) + '%';
+        const bar=this.els.hpBar, pct=Math.max(0,p.hp/p.maxHp), glass=p.blessing==='glass';
+        const width=pct*(glass?50:100)+'%';
+        bar.style.width=width;
+        bar.style.background=pct<=0.3?'#fb354a':pct<=0.5?'#ff9e38':'#47dc98';
+        const track=bar.parentElement;
+        track.classList.toggle('halved',glass);
+        document.getElementById('hpTrail').style.width=width;
+        const mark=document.getElementById('glassMark');mark.hidden=!glass;
+        if(glass)mark.textContent=text('玻璃大炮  ·  生命上限 −50%','Glass Cannon  ·  Max HP −50%')+`  ${Math.ceil(p.fullHp)} → ${Math.ceil(p.maxHp)}`;
+        const status=document.getElementById('runStatus');
+        const line=[p.blessing&&!glass?blessingName(p.blessing):'',p.lives?'♥ ×'+p.lives:'',p.barrier?'◈ '+Math.ceil(p.barrier):'',p.guard?'♢ '+Math.ceil(p.guard)+'s':text('♢ 绝境求生','♢ Last stand'),Object.keys(p.bonus).length?text('宝箱 +','Chest +')+Object.values(p.bonus).reduce((n,b)=>n+b.count,0):''].filter(Boolean).join('  ·  ');
+        if(status.textContent!==line){status.textContent=line;status.title=[text('生命高于 70% 时抵挡致命伤害，冷却 90 秒','Block lethal damage above 70% HP · 90s cooldown'),...Object.values(p.bonus).map(v=>t(`passive_${v.def.id}_name`)+' ×'+v.count)].join('\n');}
         this.els.level.textContent = p.level;
         this.els.expBar.style.width = Math.min(100, (p.exp / p.expToNext) * 100) + '%';
 
@@ -523,7 +546,7 @@ export class UI {
         this.els.kills.textContent = game.kills;
 
         if (this.els.highScore) {
-            const hs = game.save.highScore;
+            const hs = game.save.modeScores?.[game.chaos?'chaos':'classic']?.highScore || (game.chaos?{timeSurvived:0,kills:0}:game.save.highScore);
             const hm = Math.floor(hs.timeSurvived / 60)
                 .toString()
                 .padStart(2, '0');
@@ -534,66 +557,24 @@ export class UI {
         }
 
         if (this.els.waveLabel && game.currentWave) {
-            this.els.waveLabel.textContent = `${t('wave')}: ${game.currentWave.label}`;
+            this.els.waveLabel.textContent = game.endless ? text('无尽模式', 'Endless') : `${t('wave')}: ${game.currentWave.label}`;
         }
 
-        // Weapon icons
-        this._renderChips(
-            this.els.weaponIcons,
-            p.weapons.map((w) => ({
-                icon: w.icon,
-                level: w.level,
-                max: CONFIG.WEAPON_MAX_LEVEL,
-                evolved: !!w.isEvolved?.()
-            }))
-        );
-        // Passive icons
-        const passives = [];
-        for (const id in p.passives) {
-            const p2 = p.passives[id];
-            passives.push({ icon: p2.def.icon, level: p2.count, max: CONFIG.PASSIVE_MAX_STACK });
-        }
-        this._renderChips(this.els.passiveIcons, passives);
-        // Active synergy chips (2/3 silver, 3/3 gold)
-        if (this.els.passiveIcons && typeof p.getSynergyState === 'function') {
-            const synState = p.getSynergyState();
-            for (const id in synState) {
-                const st = synState[id];
-                if (!st || st.tier < 2) continue;
-                const def = SYNERGIES[id];
-                if (!def) continue;
-                const chip = document.createElement('div');
-                chip.className = `chip active syn-chip ${st.tier >= 3 ? 'syn-gold' : 'syn-silver'}`;
-                chip.title = `${t(`synergy_${id}_name`)} (${st.count}/3): ${t(`synergy_${id}_t${st.tier}_desc`)}`;
-                chip.textContent = def.icon;
-                const badge = document.createElement('span');
-                badge.className = 'chip-lvl';
-                badge.textContent = `${st.count}/3`;
-                chip.appendChild(badge);
-                this.els.passiveIcons.appendChild(chip);
+        this.hudInfo ??= new HudInfo(game);
+        this.hudInfo.update(this.els, p);
+
+        if (this.els.endlessHud) {
+            this.els.endlessHud.hidden = !game.endless;
+            if (game.endless) {
+                this.els.bossHud.style.display = 'none';
+                this.updateEndlessHud(game.endless);
+                return;
             }
         }
-
-        // Learned Boss assimilation skills
-        if (this.els.passiveIcons && Array.isArray(p.bossSkills) && p.bossSkills.length) {
-            for (const bs of p.bossSkills) {
-                const def = bs.def;
-                const chip = document.createElement('div');
-                chip.className = 'chip active boss-skill-chip';
-                chip.title = `${t(`boss_skill_${def.id}_name`)}: ${t(`boss_skill_${def.id}_desc`)}`;
-                chip.textContent = def.icon;
-                const badge = document.createElement('span');
-                badge.className = 'chip-lvl';
-                badge.textContent = '★';
-                chip.appendChild(badge);
-                this.els.passiveIcons.appendChild(chip);
-            }
-        }
-
         // Top-center Boss / Elite HP bar
         if (this.els.bossHud) {
             const activeBoss = game.enemies?.find((e) => (e.boss || e.elite) && e.hp > 0);
-            if (activeBoss) {
+            if (activeBoss && !game.arrival) {
                 this.els.bossHud.style.display = 'block';
                 const bName = t(`boss_${activeBoss.id}_name`) || activeBoss.type?.name || activeBoss.id;
                 const icon = activeBoss.elite ? '🔥' : '💀';
@@ -610,20 +591,83 @@ export class UI {
         }
     }
 
-    _renderChips(container, items) {
-        if (!container) return;
-        container.innerHTML = '';
-        for (const it of items) {
-            const div = document.createElement('div');
-            div.className = 'chip active' + (it.level >= it.max ? ' maxed' : '');
-            if (it.evolved) div.classList.add('evolved');
-            div.textContent = it.icon;
-            const lvl = document.createElement('span');
-            lvl.className = 'chip-lvl';
-            lvl.textContent = it.level;
-            div.appendChild(lvl);
-            container.appendChild(div);
+    updateEndlessHud(run) {
+        const host = this.els.endlessHud;
+        if (this._hudBosses !== run.bosses) {
+            this._hudBosses = run.bosses;
+            host.innerHTML = `<div class="round-label"></div><div class="boss-group">${run.bosses.map(b => `
+                <div class="boss-mini" style="--boss:${bossColors[b.id]}">
+                    <canvas width="88" height="88"></canvas>
+                    <div><b>${t(`boss_${b.id}_name`)}</b><span></span><div class="boss-meter"><i></i></div></div>
+                </div>`).join('')}</div>`;
+            this._bossBars = Array.from(host.querySelectorAll('.boss-mini'), (node, i) => {
+                drawFoe(node.querySelector('canvas').getContext('2d'), run.bosses[i].type, 44, 44, 42);
+                return { node, label: node.querySelector('span'), fill: node.querySelector('i') };
+            });
         }
+        const title = text(`无尽 · 第 ${run.round} 轮`, `Endless · Wave ${run.round}`) +
+            (run.rage ? text(`　狂暴 ×${run.rage}`, `   Enraged ×${run.rage}`) : '');
+        if (host.firstChild.textContent !== title) host.firstChild.textContent = title;
+        run.bosses.forEach((boss, i) => {
+            const bar = this._bossBars[i];
+            const pct = Math.max(0, Math.ceil(100 * boss.hp / boss.maxHp));
+            if (pct === bar.pct) return;
+            bar.pct = pct;
+            bar.label.textContent = pct ? `${pct}%` : text('已击败','Slain');
+            bar.node.classList.toggle('slain', !pct);
+            bar.fill.style.width = `${pct}%`;
+        });
+    }
+
+    showCheckpoint(game, decide) {
+        this.hudInfo?.hide();
+        const panel = document.getElementById('checkpoint');
+        const duration = `${String(Math.floor(CONFIG.SURVIVAL_LIMIT / 60)).padStart(2, '0')}:${String(CONFIG.SURVIVAL_LIMIT % 60).padStart(2, '0')}`;
+        const mode = t(game.chaos ? 'chaos' : 'classic');
+        const stage = t(`stage_${game.stageId}_name`);
+        panel.innerHTML = `
+            <section class="checkpoint-card">
+                <div class="checkpoint-medal"><canvas width="200" height="200"></canvas></div>
+                <div class="checkpoint-kicker">${mode}　·　${stage}</div>
+                <h2 id="checkpointTitle">${text('生存挑战完成','Survival complete')}</h2>
+                <div class="checkpoint-stats">
+                    <div><strong>${duration}</strong>${t('finalTime')}</div>
+                    <div><strong>${game.kills}</strong>${t('finalKills')}</div>
+                    <div><strong>${game.player.level}</strong>${t('finalLevel')}</div>
+                </div>
+                <h3>${text('是否继续挑战？','Keep fighting?')}</h3>
+                <p>${text('保留当前构筑。前三轮同时迎战 2 位首领，第 4 轮起增至 3 位。',
+                    'Keep your build. Face two bosses per wave, then three from wave 4.')}
+                    <br>${text('每 12 秒叠加狂暴，换轮保留。首领逐轮增强，击杀无奖励。',
+                    'Rage stacks every 12s across waves. Bosses get stronger and drop no rewards.')}</p>
+                <div class="checkpoint-actions">
+                    <button id="finishRun"><kbd>1</kbd>${text('结束并结算','Finish run')}</button>
+                    <button id="playEndless"><kbd>2</kbd>${text('开启无尽模式','Enter endless')}</button>
+                </div>
+            </section>`;
+        drawHero(panel.querySelector('canvas').getContext('2d'),game.player.buildMode,100,100,96);
+        const buttons = [...panel.querySelectorAll('button')];
+        const close = (index) => {
+            if (panel.hidden) return;
+            window.removeEventListener('keydown', onKey, true);
+            panel.hidden = true;
+            panel.replaceChildren();
+            decide(index === 1);
+        };
+        const onKey = e => {
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            if (e.repeat) return;
+            const index = buttons.indexOf(document.activeElement);
+            if (e.key === 'Tab' || e.key.startsWith('Arrow')) buttons[index === 0 ? 1 : 0].focus();
+            else if (e.key === '1' || e.key === '2') close(Number(e.key)-1);
+            else if (index >= 0 && (e.key === 'Enter' || e.key === ' ')) close(index);
+        };
+        buttons.forEach((button, i) => button.onclick = () => close(i));
+        panel.hidden = false;
+        buttons[0].focus({preventScroll:true});
+        window.addEventListener('keydown', onKey, true);
     }
 
     setFps(fps, show) {
@@ -633,6 +677,8 @@ export class UI {
     }
 
     showLevelUp(player, onPick) {
+        this.hideLevelUp();
+        this.hudInfo?.hide();
         const options = this.els.upgradeOptions;
         options.innerHTML = '';
         const pool = buildUpgradePool(player);
@@ -641,13 +687,46 @@ export class UI {
         const liveCount = pool.filter((p) => isUpgradeLive(player, p)).length;
         const livePool = pool.slice(0, liveCount);
         const maxedPool = pool.slice(liveCount);
-        const picks = pickN(livePool, 3);
-        while (picks.length < 3 && maxedPool.length) {
+        const count=player.blessing==='luck'?4:3;
+        options.classList.toggle('four',count===4);
+        const picks = pickN(livePool,count);
+        while (picks.length < count && maxedPool.length) {
             const i = Math.floor(Math.random() * maxedPool.length);
             picks.push(maxedPool.splice(i, 1)[0]);
         }
 
-        for (const up of picks) {
+        if (!picks.length) {
+            player.hp = player.maxHp;
+            onPick(null);
+            return;
+        }
+        this.showingPreviewGuide = picks.some((up) => up.type === 'weapon'&&!locked(player,up)) &&
+            !this.game.save.flags?.weaponPreviewSeen;
+        this.els.upgradeHint.textContent = t('previewGuide');
+        this.els.upgradeHint.hidden = !this.showingPreviewGuide;
+        this.els.levelUpMenu.querySelector('.upgrade-keys').textContent = t('upgradeKeys');
+        this.els.levelUpMenu.querySelector('h2').textContent = t('chooseUpgrade');
+        const sealed=picks.map(up=>locked(player,up));
+        const allLocked=sealed.every(Boolean);
+        const help=this.els.levelUpMenu.querySelector('.upgrade-keys');
+        if(count===4)help.textContent=text('1 / 2 / 3 / 4  快速选择　·　方向键切换　·　回车确认','1 / 2 / 3 / 4  ·  Arrows to select  ·  Enter to confirm');
+        if(allLocked){help.innerHTML=`<button class="pass-draft">${text('全部封锁 · 空格跳过本次升级','All sealed · Space to pass')}</button>`;
+            help.firstChild.onclick=()=>onPick(null);}
+        let picked = false;
+        const select = (index) => {
+            if (picked || sealed[index] || !picks[index] || this.els.helpScreen?.style.display === 'flex') return;
+            picked = true;
+            onPick(isUpgradeLive(player, picks[index]) ? picks[index] : null);
+        };
+        const reduced = this.game._reducedMotion();
+        let activePreview;
+        const preview = (next) => {
+            if (next === activePreview) return;
+            activePreview?.stop();
+            activePreview = next;
+            activePreview?.play();
+        };
+        for (const [index, up] of picks.entries()) {
             const div = document.createElement('div');
             div.className = 'upgrade-option';
             div.setAttribute('role', 'menuitem');
@@ -660,11 +739,9 @@ export class UI {
                 up.type === 'weapon'
                     ? lvl >= CONFIG.WEAPON_MAX_LEVEL
                     : lvl >= CONFIG.PASSIVE_MAX_STACK;
-            const label = isMaxed
-                ? ` (${t('upgradeMaxed')})`
-                : lvl > 0
-                  ? ` (${up.type === 'weapon' ? 'Lv.' : 'x'}${lvl + 1})`
-                  : ` (${t('upgradeNew')})`;
+            const next = isMaxed ? lvl : lvl + 1;
+            const label = isMaxed ? t('upgradeMaxed') : lvl === 0 ? t('upgradeNew') :
+                up.type === 'weapon' ? `Lv.${lvl} → ${next}` : `×${lvl} → ×${next}`;
             const prefix = up.type === 'weapon' ? 'weapon' : 'passive';
             const itemName = t(`${prefix}_${up.data.id}_name`) || up.data.name;
             const itemDesc = t(`${prefix}_${up.data.id}_desc`) || up.data.description;
@@ -680,7 +757,8 @@ export class UI {
                 ? `<div class="evolve-tag">→ ${evolveName}</div>`
                 : '';
             const isPact = up.type === 'passive' && !!up.data.riskReward;
-            const pactHtml = isPact ? `<div class="pact-tag">${t('pactTag')}</div>` : '';
+            const kind = isPact ? 'pact' : up.type === 'weapon' ? 'weapon' : 'stat';
+            const category = t({ weapon: 'upgradeWeapon', stat: 'upgradeStat', pact: 'upgradePact' }[kind]);
             let synHtml = '';
             if (up.type === 'weapon' && up.data.category && SYNERGIES[up.data.category]) {
                 const cat = up.data.category;
@@ -695,48 +773,111 @@ export class UI {
                     synHtml = `<div class="syn-tag">${synDef.icon} ${t(`synergy_${cat}_name`)} (${curCount}/3)</div>`;
                 }
             }
+            div.classList.add(kind);
             if (isMaxed) div.classList.add('maxed');
-            if (isPact) div.classList.add('pact');
-            div.setAttribute(
-                'aria-label',
-                `${itemName}${label}. ${itemDesc}${willEvolve ? `. ${t('upgradeEvolvesInto')} ${evolveName}` : ''}`
-            );
+            div.tabIndex = 0;
+            div.setAttribute('aria-keyshortcuts', String(index + 1));
+            div.setAttribute('aria-label', `${index + 1}. ${category} · ${itemName} ${label}. ${itemDesc}`);
+            if(sealed[index]){
+                div.classList.add('sealed');div.tabIndex=-1;div.setAttribute('aria-disabled','true');
+                div.innerHTML=`<kbd>${index+1}</kbd><strong>╳</strong><b>${text('极致专精','Mastery')}</b><span>${text('武器栏已满 · 已封锁','Weapon slots full')}</span>`;
+                options.appendChild(div);continue;
+            }
+            const art = kind === 'weapon'
+                ? `<canvas width="560" height="272"></canvas><span class="play-sample">▶ ${t('preview')}</span>`
+                : kind === 'pact' ? '<canvas width="200" height="200"></canvas>'
+                : `<span class="stat-emblem">${up.data.icon}</span>`;
+            let description = itemDesc;
+            if (up.data.id === PASSIVES.LIFE_LEECH.id && !isMaxed) {
+                const currentChance = Math.round(player.getLifeLeechChance() * 100);
+                const nextChance = Math.round(player.getLifeLeechChance(1) * 100);
+                description = `${t('leechOnHit')} ${currentChance}% → ${nextChance}%<br><small>${t('leechHeal')}</small>`;
+            }
+            if (isPact) {
+                const parts = itemDesc.split(/[,，]\s*/);
+                const cost = parts.pop();
+                description = `<div class="gain"><b>${t('upgradeBenefit')}</b> ${parts.join(' · ')}</div>
+                    <div class="cost"><b>${t('upgradeCost')}</b> ${cost}</div>`;
+            }
+            const limit = kind === 'weapon' ? CONFIG.WEAPON_MAX_LEVEL : CONFIG.PASSIVE_MAX_STACK;
+            const marks = Array.from({ length: limit }, (_, i) =>
+                `<i class="${i < lvl ? 'owned' : i < next ? 'next' : ''}"></i>`).join('');
             div.innerHTML = `
-                <div class="name">${up.data.icon} ${itemName}${label}</div>
-                <div class="desc">${itemDesc}</div>
-                ${evoHtml}
-                ${pactHtml}
-                ${synHtml}
-            `;
-            // MAXED options heal a sliver instead of vanishing — they pay out something.
-            div.addEventListener('click', () => onPick(isMaxed ? null : up));
-            div.setAttribute('tabindex', '0');
-            div.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onPick(isMaxed ? null : up);
-                } else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-                    e.preventDefault();
-                    (div.nextElementSibling || options.firstElementChild)?.focus();
-                } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-                    e.preventDefault();
-                    (div.previousElementSibling || options.lastElementChild)?.focus();
+                <div class="upgrade-head"><kbd>${index + 1}</kbd>${category}<small>${label}</small></div>
+                <div class="upgrade-art" aria-hidden="true">${art}</div>
+                <div class="upgrade-copy"><div class="name">${itemName}</div>
+                <div class="desc">${description}</div>${evoHtml}${synHtml}</div>
+                <div class="upgrade-rank" aria-hidden="true">${marks}</div>`;
+            if(kind==='weapon'){
+                const id=up.data.id,mut=existing?.mutation;
+                const future=new Weapon(up.data);future.level=next;
+                const stats=[`${t('hudHit')} ${+future.getDamage(player).toFixed(1)}`, `${Math.round(future.getRange(player))}px`];
+                if(up.data.type!=='orbit')stats.push(`${+future.getCooldown(player).toFixed(2)}s`);
+                const lines=div.querySelector('.upgrade-copy');
+                lines.querySelector('.desc').textContent=stats.join('  ·  ');
+                lines.querySelector('.desc').title=itemDesc;
+                lines.querySelector('.evolve-tag')?.remove();
+                const syn=SYNERGIES[up.data.category];
+                if(syn)lines.querySelector('.syn-tag').title=syn.weapons.map(key=>t(`weapon_${key}_name`)).join(' / ')+'\n'+[2,3].map(k=>t(`synergy_${up.data.category}_t${k}_desc`)).join('\n');
+                if(player.chaos)lines.insertAdjacentHTML('beforeend',`<div class="track mut ${next===3?'now':''}" title="${[0,1,2].map(i=>mutationName(id,i)).join(' / ')}">◆ Lv.3　${mut!=null?mutationName(id,mut):next===3?text('本次随机变异','Mutates now'):text('随机变异','Mutation')}</div>`);
+                lines.insertAdjacentHTML('beforeend',`<div class="track evo ${willEvolve?'now':''}" title="${itemDesc}">✦ Lv.5　${willEvolve?text('本次质变 · ','Now · '):''}${evolveName}</div>`);
+            }
+            const canvas = div.querySelector('canvas');
+            if (isPact) drawHero(canvas.getContext('2d'), up.data.id, 100, 100, 100);
+            const sample = kind === 'weapon' ? weaponPreview(canvas, up.data, next, player.buildMode, reduced,existing?.mutation) : null;
+            if(sample){
+                for(const node of div.querySelectorAll('.track')) {
+                    node.onpointerenter=()=>{preview(null);preview(weaponPreview(canvas,up.data,node.classList.contains('evo')?5:3,player.buildMode,reduced,existing?.mutation??(node.classList.contains('mut')?'cycle':null)));};
+                    node.onpointerleave=()=>preview(sample);
                 }
+            }
+            div.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') preview(sample); });
+            div.addEventListener('pointerleave', (e) => {
+                if (e.pointerType !== 'touch' && activePreview === sample) preview(null);
+            });
+            div.addEventListener('focus', () => preview(sample));
+            div.addEventListener('blur', () => { if (activePreview === sample) preview(null); });
+            div.addEventListener('click', (e) => {
+                if (sample && e.target.closest('.play-sample')) {
+                    preview(sample);
+                    return;
+                }
+                select(index);
             });
             options.appendChild(div);
         }
-        if (picks.length === 0) {
-            // Nothing to upgrade (everything maxed): heal to full instead.
-            player.hp = player.maxHp;
-            onPick(null);
-            return;
-        }
+        const onKey = (e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented ||
+                this.els.helpScreen?.style.display === 'flex' ||
+                e.target?.closest?.('input, textarea, select, [contenteditable=true]')) return;
+            const index = Array.from(options.children).indexOf(document.activeElement);
+            const digit = /^[1234]$/.test(e.key) ? e.key : /^(Digit|Numpad)[1234]$/.test(e.code) ? e.code.slice(-1) : null;
+            const direction = ['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 :
+                ['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : 0;
+            if (!digit && !direction && !['Enter', ' ', 'Tab'].includes(e.key)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if(allLocked){if(!e.repeat && (e.key===' '||e.key==='Enter'))onPick(null);return;}
+            if (direction || e.key === 'Tab') {
+                const step = direction || (e.shiftKey ? -1 : 1);
+                let idx=index;
+                do {idx=(idx+step+picks.length)%picks.length;} while(sealed[idx]);
+                options.children[idx].focus();
+            } else if (!e.repeat) select(digit ? Number(digit) - 1 : index);
+        };
+        window.addEventListener('keydown', onKey, true);
+        this._closeUpgrade = () => {
+            window.removeEventListener('keydown', onKey, true);
+            preview(null);
+        };
         this.els.levelUpMenu.style.display = 'flex';
-        // focus first option for a11y
-        options.querySelector('.upgrade-option')?.focus();
+        (allLocked?help.firstChild:options.children[sealed.indexOf(false)]).focus({preventScroll:true});
     }
 
     hideLevelUp() {
+        this._closeUpgrade?.();
+        this._closeUpgrade = null;
+        this.showingPreviewGuide = false;
         this.els.levelUpMenu.style.display = 'none';
     }
 
@@ -807,21 +948,26 @@ export class UI {
                     const isPact = !!m.passiveId;
                     return `
                         <button type="button" class="build-mode-card${isPact ? ' pact' : ''}${isActive ? ' active' : ''}" data-build-mode="${m.id}" role="radio" aria-checked="${isActive}">
-                            <div class="build-mode-name">${m.icon} ${t(`mode_${m.id}_name`) || m.name}</div>
+                            <canvas class="hero-portrait" width="112" height="112" aria-hidden="true"></canvas>
+                            <div class="build-mode-name">${t(`mode_${m.id}_name`) || m.name}</div>
                             <div class="build-mode-desc">${t(`mode_${m.id}_desc`) || m.description}</div>
                         </button>`;
                 }).join('')}
             </div>`;
         host.querySelectorAll('[data-build-mode]').forEach((btn) => {
+            const ctx = btn.querySelector('.hero-portrait').getContext('2d');
+            drawHero(ctx, btn.dataset.buildMode, 56, 56, 56);
             btn.addEventListener('click', () => {
                 const id = btn.dataset.buildMode;
                 onSelect && onSelect(id);
                 this.renderBuildModePicker(id, onSelect);
+                host.querySelector(`[data-build-mode="${id}"]`).focus();
             });
         });
     }
 
     showPause() {
+        this.hudInfo?.hide();
         this.els.pauseMenu.style.display = 'flex';
     }
     hidePause() {
@@ -912,7 +1058,7 @@ export class UI {
                 ${sliderRow('sfxVolume', settings.sfxVolume)}
                 ${sliderRow('musicVolume', settings.musicVolume)}
                 ${checkboxRow('musicEnabled', settings.musicEnabled !== false)}
-                ${selectRow('difficulty', settings.difficulty, ['easy', 'normal', 'hard', 'nightmare'])}
+
                 ${checkboxRow('showFps', settings.showFps)}
                 ${checkboxRow('screenShake', settings.screenShake)}
                 ${checkboxRow('reducedMotion', settings.reducedMotion)}
@@ -1106,6 +1252,7 @@ export class UI {
     }
 
     showGameOver(game) {
+        this.hudInfo?.hide();
         const m = Math.floor(game.gameTime / 60)
             .toString()
             .padStart(2, '0');
@@ -1114,11 +1261,23 @@ export class UI {
             .padStart(2, '0');
         this.els.finalTime.textContent = `${m}:${s}`;
         this.els.finalKills.textContent = game.kills;
+        const victory = game.cleared && !game.endless;
+        const title = document.getElementById('gameOverTitle');
+        title.textContent = victory ? text('通关成功','Victory') : game.endless ? text('无尽挑战结束','Endless run over') : t('gameover');
+        this.els.gameOver.classList.toggle('victory', !!victory);
+        document.getElementById('deathInfo').textContent = victory ? '' : deathText(game.player.lastHit);
+        const result = document.getElementById('endlessResult');
+        result.hidden = !game.endless;
+        if (game.endless) {
+            const {round, kills} = game.endless;
+            result.textContent = text(`已通关 · 无尽第 ${round} 轮 · 击败 ${kills} 位首领`,
+                `Cleared · Endless wave ${round} · ${kills} bosses slain`);
+        }
         this.els.finalLevel.textContent = game.player.level;
 
         // Render leaderboard under the run summary.
         if (this.els.highScoreList) {
-            const rows = game.save.highScores || [];
+            const rows = game.save.modeScores?.[game.chaos?'chaos':'classic']?.highScores || game.save.highScores || [];
             // Speedrun splits block (if applicable).
             let splitsHtml = '';
             if (game.speedrunMode && game.speedrunSplits?.length) {
@@ -1219,6 +1378,8 @@ export class UI {
     }
     showStart() {
         this.els.startScreen.style.display = 'flex';
+        this.game.home?.();
+        document.getElementById('eventTag').textContent='';
     }
 }
 

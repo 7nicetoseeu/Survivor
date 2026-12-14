@@ -1,3 +1,5 @@
+import { area, field, shardVolley } from './powers.js';
+import { bossDamage, text } from './run-rules.js';
 /**
  * @module entities
  * @description Runtime entity classes — everything with `update(dt)` /
@@ -16,14 +18,20 @@
  */
 
 import { CONFIG } from './config.js';
-import { ENEMIES, SYNERGIES } from './data.js';
+import { ENEMIES, PASSIVES, SYNERGIES } from './data.js';
+import { drawHero, drawFoe, drawCrystal, drawEmber } from './portraits.js';
+import { drawMine, drawShard, drawShot } from './combat-art.js';
 
 export class Player {
     constructor(x, y) {
         this.x = x;
         this.y = y;
         this.size = CONFIG.PLAYER_SIZE;
+        this.buildMode = 'standard';
         this.baseMaxHp = 100;
+        this.guard = 0;
+        this.bonus = {};
+        this.barrier = 0;
         this.maxHp = this.baseMaxHp;
         this.hp = this.baseMaxHp;
         this.level = 1;
@@ -48,9 +56,15 @@ export class Player {
         // forest/crypt and unit tests that don't construct a full Game still
         // behave identically to v2.6.
         const stageSpeedMult = game.stageMods?.playerSpeedMult ?? 1;
-        const speed = CONFIG.PLAYER_SPEED * this.getSpeedMult() * stageSpeedMult;
-        this.x += v.x * speed * dt;
-        this.y += v.y * speed * dt;
+        const eventSpeed = game.events?.outsideZone?.(this, game.gameTime) ? 0.1 : 1;
+        const speed = CONFIG.PLAYER_SPEED * this.getSpeedMult() * stageSpeedMult * eventSpeed;
+        // Integrate in small steps during siege so speed bonuses cannot skip a wall.
+        const steps = game.events?.walls.length ? Math.max(1,Math.ceil(speed*dt/10)) : 1;
+        for (let i=0;i<steps;i++) {
+            this.x += v.x * speed * dt / steps;
+            this.y += v.y * speed * dt / steps;
+            if(game.events?.walls.length)game.events.resolve(this);
+        }
 
         // Clamp to the playable arena. iter-10 introduced a scrolling camera,
         // so the bound is now the arena (2400×1600), not the viewport. Without
@@ -64,6 +78,7 @@ export class Player {
         if (this.y < r) this.y = r;
         else if (this.y > H - r) this.y = H - r;
 
+        this.guard = Math.max(0, this.guard - dt);
         // Weapons ----------------------------------------------------------
         for (const w of this.weapons) w.update(dt, this, game);
 
@@ -95,7 +110,7 @@ export class Player {
                     const dy = enemy.y - this.y;
                     const dist = Math.hypot(dx, dy);
                     if (dist < radius) {
-                        enemy.takeDamage(dmg);
+                        enemy.takeDamage(dmg, game);
                         enemy.slowTimer = Math.max(enemy.slowTimer || 0, 1.5);
                         enemy.slowPct = Math.max(enemy.slowPct || 0, 0.5);
                         if (dist > 1 && !enemy.boss) {
@@ -143,8 +158,8 @@ export class Player {
 
     _passiveSum(key) {
         let total = 0;
-        for (const id in this.passives) {
-            const p = this.passives[id];
+        for (const group of [this.passives, this.bonus]) for (const id in group) {
+            const p = group[id];
             if (p.def.effect[key] !== undefined) total += p.def.effect[key] * p.count;
         }
         return total;
@@ -152,8 +167,8 @@ export class Player {
 
     _passiveMult(key) {
         let mult = 1;
-        for (const id in this.passives) {
-            const p = this.passives[id];
+        for (const group of [this.passives, this.bonus]) for (const id in group) {
+            const p = group[id];
             if (p.def.effect[key] !== undefined) mult *= Math.pow(1 + p.def.effect[key], p.count);
         }
         return mult;
@@ -205,16 +220,17 @@ export class Player {
 
     recalculateStats() {
         const prevMaxHp = this.maxHp;
-        this.maxHp = Math.max(
+        this.fullHp = Math.max(
             10,
             this.baseMaxHp * this._passiveMult('maxHpMult') * this._synergyMult('maxHpMult')
         );
+        this.maxHp = this.fullHp * (this.blessing === 'glass' ? 0.5 : 1);
         this.hp += this.maxHp - prevMaxHp;
         this.hp = Math.max(1, Math.min(this.hp, this.maxHp));
     }
 
     getDamageMult() {
-        return Math.max(0.25, this._passiveMult('damageMult') * this._synergyMult('damageMult'));
+        return (this.blessing === 'glass' ? 2 : 1) * Math.max(0.25, this._passiveMult('damageMult') * this._synergyMult('damageMult'));
     }
     getAreaMult() {
         return this._passiveMult('areaMult') * this._synergyMult('areaMult');
@@ -222,8 +238,8 @@ export class Player {
     getCooldownMult() {
         // cooldownMult.effect is negative (-0.08 => 8% faster). Multiply safely.
         let mult = 1;
-        for (const id in this.passives) {
-            const p = this.passives[id];
+        for (const group of [this.passives, this.bonus]) for (const id in group) {
+            const p = group[id];
             const v = p.def.effect.cooldownMult;
             if (v !== undefined) mult *= Math.pow(1 + v, p.count);
         }
@@ -234,12 +250,12 @@ export class Player {
         return Math.max(0.25, this._passiveMult('speedMult') * this._synergyMult('speedMult'));
     }
     getExpMult() {
-        return this._passiveMult('expMult');
+        return this._passiveMult('expMult') * (this.blessing === 'greed' ? 1.5 : 1);
     }
     getMagnetRange() {
         let mult = 1;
-        for (const id in this.passives) {
-            const p = this.passives[id];
+        for (const group of [this.passives, this.bonus]) for (const id in group) {
+            const p = group[id];
             const v = p.def.effect.magnetMult;
             if (v !== undefined) mult *= Math.pow(1 + v, p.count);
         }
@@ -280,6 +296,20 @@ export class Player {
         return Math.min(0.6, this._passiveSum('damageReduction'));
     }
 
+    getLifeLeechChance(extraStacks = 0) {
+        const def = PASSIVES.LIFE_LEECH;
+        const stacks = (this.passives[def.id]?.count ?? 0) + (this.bonus[def.id]?.count ?? 0);
+        return Math.min(1, (stacks + extraStacks) * def.effect.lifeLeechChance);
+    }
+
+    tryLifeLeech(dealt, game) {
+        if (this.dead || this.hp >= this.maxHp || dealt <= 0) return;
+        const chance = this.getLifeLeechChance();
+        if (chance > 0 && Math.random() < chance) {
+            this.heal(dealt * PASSIVES.LIFE_LEECH.healRatio, game);
+        }
+    }
+
     gainExp(amount) {
         this.exp += amount * this.getExpMult();
         const levelUps = [];
@@ -287,13 +317,13 @@ export class Player {
             this.exp -= this.expToNext;
             this.level++;
             this.expToNext = Math.floor(this.expToNext * 1.2);
-            this.hp = Math.min(this.hp + 20, this.maxHp);
+            this.heal(20);
             levelUps.push(this.level);
         }
         return levelUps;
     }
 
-    takeDamage(damage, game) {
+    takeDamage(damage, game, source = ':contact') {
         if (this.invincible || this.dead) return;
         // iter-14: dodge fires *before* armor / damageReduction so a dodged
         // hit also doesn't burn an invincibility window — feels like the hit
@@ -305,10 +335,28 @@ export class Player {
             return;
         }
         const afterArmor = Math.max(1, damage - this.getArmor());
-        const taken = Math.max(1, afterArmor * (1 - this.getDamageReduction()));
+        const raw = Math.max(1, afterArmor * (1 - this.getDamageReduction()));
+        const absorbed = Math.min(this.barrier, raw);
+        this.barrier -= absorbed;
+        const taken = raw - absorbed;
+        if (taken <= 0) return;
+        this.lastHit = {source, hp:this.hp, taken};
         this.hp -= taken;
         this.invincible = true;
         this.invincibleTimer = CONFIG.INVINCIBILITY_TIME;
+        if (this.hp <= 0 && !this.guard && this.lastHit.hp > this.maxHp * 0.7) {
+            this.hp = 1;
+            this.guard = 90;
+            this.invincibleTimer = 2;
+            game?.createFloatingText?.(text('绝境求生 · 无敌 2 秒','Last stand · 2s'),this.x,this.y-60,'#ffda79');
+            game?.createParticles?.(this.x,this.y,'#ffde94',28);
+        } else if (this.hp <= 0 && this.lives > 0) {
+            this.lives--;
+            this.hp = this.maxHp/2;
+            this.invincibleTimer = 3;
+            for (const shot of game?.enemyProjectiles || []) if (Math.hypot(shot.x-this.x,shot.y-this.y)<320) shot.shouldRemove = true;
+            game?.createFloatingText?.(text('复生 · 无敌 3 秒','Reborn · 3s'),this.x,this.y-60,'#a6ffe1');
+        }
         this.unhitTimer = 0;
         // Authoritative no-hit flag: once set, it stays set for the rest of
         // the run. Replaces the older `unhitTimer >= gameTime` proxy which
@@ -319,9 +367,12 @@ export class Player {
             this.hp = 0;
             this.dead = true;
         }
+        return taken;
     }
 
     heal(amount, game) {
+        if (this.dead) return;
+        if (this.blessing === 'life') amount *= 0.5;
         this.hp = Math.min(this.hp + amount, this.maxHp);
         if (amount >= 0.5 && game?.spatial && this._synergyHealZapCd <= 0) {
             const syn = this.getSynergyState();
@@ -330,7 +381,7 @@ export class Player {
                 if (target) {
                     this._synergyHealZapCd = 0.6;
                     const dmg = 18 * this.getDamageMult();
-                    target.takeDamage(dmg);
+                    target.takeDamage(dmg, game);
                     game.createParticles?.(target.x, target.y, '#ffff66', 8);
                     game.createFloatingText?.(
                         Math.round(dmg),
@@ -361,26 +412,7 @@ export class Player {
         ctx.arc(this.x, this.y, this.size * 2.2, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#44aaff';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#cfeaff';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size * 0.55, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Garlic aura ring
-        const garlic = this.weapons.find((w) => w.id === 'garlic');
-        if (garlic) {
-            const range = garlic.getRange(this);
-            const t = performance.now() / 400;
-            ctx.strokeStyle = `rgba(160,255,160,${0.25 + Math.sin(t) * 0.08})`;
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, range, 0, Math.PI * 2);
-            ctx.stroke();
-        }
+        drawHero(ctx, this.buildMode, this.x, this.y, this.size * 1.4);
         ctx.restore();
     }
 }
@@ -402,7 +434,7 @@ export class Enemy {
         this.maxHp = type.hp * hpMult;
         this.hp = this.maxHp;
         this.speed = type.speed;
-        this.damage = type.damage * dmgMult;
+        this.damage = bossDamage[type.id]?.[0] ?? type.damage * dmgMult;
         this.expValue = type.exp;
         this.color = type.color;
         this.id = type.id;
@@ -466,7 +498,7 @@ export class Enemy {
                     // Damage player if in range.
                     const pd = Math.hypot(game.player.x - this.x, game.player.y - this.y);
                     if (pd < br && !game.player.invincible) {
-                        game.player.takeDamage(bd, game);
+                        game.player.takeDamage(bd, game, this.id+':blast');
                         game.createFloatingText(
                             Math.round(bd),
                             game.player.x,
@@ -536,6 +568,7 @@ export class Enemy {
                         this.type.projectileDamage * (game.enemyDmgMult || 1)
                     )
                 );
+                game.enemyProjectiles.at(-1).source = this.id+':shot';
                 this.fireTimer = this.type.fireCooldown || 2;
                 game.audio?.shoot?.();
             }
@@ -566,13 +599,14 @@ export class Enemy {
         if (this.boss || this.elite) {
             this.abilityTimer -= dt;
             if (this.abilityTimer <= 0) {
-                this.abilityTimer = this.elite ? 5.0 : this.ability === 'summon' ? 5.5 : 4.5;
+                this.abilityTimer = this.abilityInterval ?? (this.elite ? 5.0 : this.ability === 'summon' ? 5.5 : 4.5);
                 game.onBossAbility?.(this);
             }
         }
     }
 
-    takeDamage(damage) {
+    takeDamage(damage, game) {
+        if (this.hp <= 0 || damage <= 0) return;
         let dmg = damage;
         if (this.shielded && this.shieldHp > 0) {
             const reduction = this.type.damageReduction ?? 0.5;
@@ -583,32 +617,20 @@ export class Enemy {
                 this.shielded = false;
             }
         }
+        // Leech uses HP actually removed, excluding shield mitigation and overkill.
+        const dealt = Math.min(this.hp, dmg);
         this.hp -= dmg;
         this.flashTimer = 0.08;
+        game?.player?.tryLifeLeech?.(dealt, game);
     }
 
     render(ctx) {
         ctx.save();
-        // Slowed foes get a cold cast.
-        if (this.flashTimer > 0) {
-            ctx.fillStyle = '#ffffff';
-        } else if (this.slowTimer > 0) {
-            ctx.fillStyle = '#88ccff';
-        } else if (this.bomber && this.fuseArmed) {
-            // Blink red while the fuse is burning.
-            const blink = Math.floor(performance.now() / 120) % 2 === 0;
-            ctx.fillStyle = blink ? '#ffffff' : this.color;
-        } else {
-            ctx.fillStyle = this.color;
-        }
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = 'rgba(255,255,255,0.25)';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size * 0.5, 0, Math.PI * 2);
-        ctx.fill();
+        const blinking = this.bomber && this.fuseArmed && Math.floor(performance.now() / 120) % 2 === 0;
+        const tint = this.frozen>0?'#71e8ffaf':this.flashTimer > 0 || blinking ? '#ffffffbd' : this.slowTimer > 0 ? '#81cdff8c' : null;
+        const major = this.boss || this.elite;
+        const radius = this.size * (major ? 1.25 : 1.2);
+        drawFoe(ctx, this.type, this.x, this.y, radius, tint);
 
         // Shield ring
         if (this.shielded && this.shieldHp > 0) {
@@ -619,44 +641,14 @@ export class Enemy {
             ctx.stroke();
         }
 
-        // HP bar
-        const pct = Math.max(0, this.hp / this.maxHp);
-        const w = this.boss ? 80 : this.elite ? 52 : 30;
-        ctx.fillStyle = '#222';
-        ctx.fillRect(this.x - w / 2, this.y - this.size - 10, w, 4);
-        ctx.fillStyle = pct > 0.5 ? '#44ff44' : pct > 0.25 ? '#ffaa33' : '#ff4444';
-        ctx.fillRect(this.x - w / 2, this.y - this.size - 10, w * pct, 4);
-
-        if (this.elite) {
-            ctx.strokeStyle = 'rgba(255, 170, 40, 0.85)';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, this.size + 4, 0, Math.PI * 2);
-            ctx.stroke();
-        }
-
-        if (this.boss) {
-            // iter-14: IceQueen wears a frosty cyan halo + a faint inner ring
-            // so she reads as "the ice variant" at a glance even from across
-            // the arena. Other bosses keep the original magenta crown.
-            if (this.type?.iceQueen) {
-                ctx.strokeStyle = 'rgba(170,220,255,0.85)';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size + 4, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.strokeStyle = 'rgba(220,240,255,0.45)';
-                ctx.lineWidth = 1.5;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size + 10, 0, Math.PI * 2);
-                ctx.stroke();
-            } else {
-                ctx.strokeStyle = '#ff33aa';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size + 4, 0, Math.PI * 2);
-                ctx.stroke();
-            }
+        if (major || this.hp < this.maxHp) {
+            const pct = Math.max(0, this.hp / this.maxHp);
+            const w = this.boss ? 80 : this.elite ? 52 : 30;
+            const y = this.y - radius - 6;
+            ctx.fillStyle = '#151222';
+            ctx.fillRect(this.x - w / 2, y, w, 4);
+            ctx.fillStyle = pct > 0.5 ? '#44ff88' : pct > 0.25 ? '#ffaa33' : '#ff4444';
+            ctx.fillRect(this.x - w / 2, y, w * pct, 4);
         }
         ctx.restore();
     }
@@ -680,7 +672,7 @@ export class EnemyProjectile {
         this.x += this.vx * dt;
         this.y += this.vy * dt;
         this.life -= dt;
-        if (this.life <= 0) {
+        if (this.life <= 0 || this.shouldRemove) {
             this.shouldRemove = true;
             return;
         }
@@ -688,23 +680,14 @@ export class EnemyProjectile {
         const d = Math.hypot(this.x - p.x, this.y - p.y);
         if (d < p.size + this.size) {
             if (!p.invincible) {
-                p.takeDamage(this.damage, game);
-                game.createFloatingText(Math.round(this.damage), p.x, p.y - 30, '#ff6644');
+                const taken=p.takeDamage(this.damage, game, this.source || ':shot');
+                if(taken)game.createFloatingText(Math.round(taken), p.x, p.y - 30, '#ff6644');
             }
             this.shouldRemove = true;
         }
     }
     render(ctx) {
-        ctx.save();
-        ctx.fillStyle = '#ff44aa';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.6)';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        drawEmber(ctx, this);
     }
 }
 
@@ -743,6 +726,7 @@ export class Projectile {
     }
 
     update(dt, game) {
+        if(this.id==='boomerang'&&this.mutation===2)area(game,this,110,0,dt*240);
         if (this.homing && this.hitEnemies.size === 0) {
             const target = game.spatial.findNearestEnemy(this.x, this.y, 9999);
             if (target) {
@@ -789,6 +773,8 @@ export class Projectile {
     }
 
     _onEnd(game) {
+        if(this.shouldRemove)return;
+        if(this.id==='axe'&&this.mutation===0){area(game,this,135,this.damage);field(game,this,135,0,'#ffb453');}
         if (this.explode) {
             game.audio.explosion();
             // iter-16 perf: probe the spatial hash for the blast cells. The
@@ -799,22 +785,26 @@ export class Projectile {
                 : game.enemies;
             for (const enemy of cands) {
                 const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
-                if (d < this.explodeRadius) enemy.takeDamage(this.damage * 0.6);
+                if (d < this.explodeRadius) enemy.takeDamage(this.damage * 0.6, game);
             }
             game.createParticles(this.x, this.y, '#ff8800', 20);
             game.shake(0.15);
         }
     }
 
-    render(ctx) {
+    render(ctx, reduced = false) {
+        switch (this.id) {
+            case 'knife':
+            case 'magic_wand':
+            case 'axe':
+            case 'boomerang':
+            case 'retro_blaster':
+                return drawShot(ctx, this, reduced);
+        }
         ctx.save();
         ctx.translate(this.x, this.y);
         ctx.rotate(this.angle);
         switch (this.id) {
-            case 'knife':
-                ctx.fillStyle = '#e0e6ee';
-                ctx.fillRect(-12, -2, 24, 4);
-                break;
             case 'boss_scythe':
                 ctx.fillStyle = '#ff44aa';
                 ctx.beginPath();
@@ -822,27 +812,6 @@ export class Projectile {
                 ctx.lineTo(-4, 0);
                 ctx.closePath();
                 ctx.fill();
-                break;
-            case 'magic_wand':
-                ctx.fillStyle = '#aa66ff';
-                ctx.beginPath();
-                ctx.arc(0, 0, 7, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = 'rgba(255,255,255,0.6)';
-                ctx.beginPath();
-                ctx.arc(-2, -2, 2.2, 0, Math.PI * 2);
-                ctx.fill();
-                break;
-            case 'axe':
-                ctx.fillStyle = '#b0b5b8';
-                ctx.beginPath();
-                ctx.arc(0, 0, 10, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#555';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(0, 0, 10, 0, Math.PI * 2);
-                ctx.stroke();
                 break;
             case 'cross':
                 ctx.fillStyle = '#fff3a0';
@@ -886,9 +855,11 @@ export class OrbitShard {
         this.y = 0;
     }
     update(dt, player, game) {
+        this.splitCd=(this.splitCd||0)-dt;
         this.angle += dt * 2.4; // rad/sec
-        this.x = player.x + Math.cos(this.angle) * this.radius;
-        this.y = player.y + Math.sin(this.angle) * this.radius;
+        const r=this.weapon.mutation===0&&this.index>=this.total-4?this.radius*1.55:this.radius;
+        this.x = player.x + Math.cos(this.angle) * r;
+        this.y = player.y + Math.sin(this.angle) * r;
         // Tick cooldowns down.
         for (const [enemy, t] of this.hitTimers) {
             const nt = t - dt;
@@ -904,26 +875,16 @@ export class OrbitShard {
             if (this.hitTimers.has(e)) continue;
             const d = Math.hypot(e.x - this.x, e.y - this.y);
             if (d < (e.size || 12) + SHARD_HIT) {
-                e.takeDamage(this.damage);
+                e.takeDamage(this.damage, game);
+                if(this.weapon.mutation===1 && !(this.splitCd>0)){shardVolley(game,this,this.weapon,3);this.splitCd=0.45;}
                 this.hitTimers.set(e, 0.5);
+                game.effects?.hit?.(e.x, e.y, '255,226,134');
                 game.createFloatingText(Math.round(this.damage), e.x, e.y - 18, '#ffffcc');
             }
         }
     }
-    render(ctx) {
-        ctx.save();
-        const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 14);
-        g.addColorStop(0, 'rgba(255,240,180,0.85)');
-        g.addColorStop(1, 'rgba(255,240,180,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, 14, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff1a8';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+    render(ctx, reduced = false) {
+        drawShard(ctx, this, reduced);
     }
 }
 // ---------------------------------------------------------------------------
@@ -940,8 +901,11 @@ export class Mine {
         this.shouldRemove = false;
     }
     update(dt, game) {
+        if(this.mutation===2)area(game,this,this.radius*1.6,0,dt*180);
         this.fuse -= dt;
         if (this.fuse <= 0) {
+            if(this.mutation===0)for(const delay of [0.22,0.44])game.effects.schedule(delay,()=>{area(game,this,this.radius,this.damage);field(game,this,this.radius,0,'#ffb447');});
+            if(this.mutation===1)field(game,this,this.radius,this.damage*0.35,'#fc843a',3,0,'fire');
             // iter-16 perf: spatial probe instead of game.enemies walk.
             // A radius mine fired in a tundra cluster used to hypot()-test
             // every enemy alive — now we only test the cells overlapping
@@ -952,7 +916,7 @@ export class Mine {
             for (const enemy of cands) {
                 const d = Math.hypot(enemy.x - this.x, enemy.y - this.y);
                 if (d < this.radius) {
-                    enemy.takeDamage(this.damage);
+                    enemy.takeDamage(this.damage, game);
                     game.createFloatingText(
                         Math.round(this.damage),
                         enemy.x,
@@ -961,28 +925,15 @@ export class Mine {
                     );
                 }
             }
-            game.createParticles(this.x, this.y, '#ff8833', 20);
+            game.effects?.attacks?.emit('mine', this, this.radius, 0.31);
+            game.createParticles(this.x, this.y, '#ffba46', 6);
             game.shake(0.25);
             game.audio?.explosion?.();
             this.shouldRemove = true;
         }
     }
     render(ctx) {
-        const armed = this.fuse < this.maxFuse * 0.5;
-        const pulse = armed ? 0.5 + Math.sin(performance.now() / 60) * 0.5 : 0.3;
-        ctx.save();
-        ctx.fillStyle = `rgba(255,80,80,${0.25 + pulse * 0.35})`;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = armed ? '#ff4444' : '#aa4444';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.restore();
+        drawMine(ctx, this);
     }
 }
 
@@ -1031,17 +982,7 @@ export class ExpOrb {
         const a = this.life < 2 ? Math.max(0, this.life / 2) : 1;
         ctx.save();
         ctx.globalAlpha = a;
-        const g = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 2.2);
-        g.addColorStop(0, 'rgba(100,180,255,0.55)');
-        g.addColorStop(1, 'rgba(100,180,255,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size * 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#7ab8ff';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
+        drawCrystal(ctx, this.x, this.y, this.size);
         ctx.restore();
     }
 }

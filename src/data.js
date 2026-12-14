@@ -137,6 +137,7 @@ export const WEAPONS = {
         baseRange: 110,
         piercing: true,
         type: 'aura',
+        evolveLevel: 5, evolveName: 'Sanctuary', evolveDamageMult: 1.4,
         continuous: true
     },
     // --- v2.4 additions ---------------------------------------------------
@@ -368,6 +369,14 @@ export const PASSIVES = {
         icon: '🛡️',
         description: 'Incoming damage -8%',
         effect: { damageReduction: 0.08 }
+    },
+    LIFE_LEECH: {
+        id: 'life_leech',
+        name: 'Life Leech',
+        icon: '🩸',
+        description: '+2% chance per hit to heal for half of the damage dealt.',
+        effect: { lifeLeechChance: 0.02 },
+        healRatio: 0.5
     },
     // --- Risk-Reward Pacts (trade-off passives) ---------------------------
     PACT_GLASS_CANNON: {

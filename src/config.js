@@ -14,16 +14,17 @@
  *   - {string} STORAGE_KEY     localStorage slot name
  */
 
+const VIEW_WIDTH = 1200;
+const VIEW_HEIGHT = 800;
+
 export const CONFIG = {
-    CANVAS_WIDTH: 1200, // viewport width (camera projection size)
-    CANVAS_HEIGHT: 800, // viewport height
-    // World/arena bounds (iter-10): the player roams a 2400×1600 arena and the
-    // camera follows them, keeping them centred unless they bump up against an
-    // arena edge. The renderer translates by `-camera.worldX + viewport/2` so
-    // entity coords stay in arena space everywhere except `_drawGrid` (which
-    // intentionally tiles in screen space). See `_updateCamera()` in main.js.
-    ARENA_WIDTH: 2400,
-    ARENA_HEIGHT: 1600,
+    CANVAS_WIDTH: VIEW_WIDTH,
+    CANVAS_HEIGHT: VIEW_HEIGHT,
+    // Four viewports, shared by every stage, camera and event map.
+    ARENA_WIDTH: VIEW_WIDTH * 2,
+    ARENA_HEIGHT: VIEW_HEIGHT * 2,
+    SURVIVAL_LIMIT: 15 * 60,
+    ZONE_SPEED_RATIO: 0.6,
     PLAYER_SPEED: 240, // px / second (was 4 px/frame => 240 @ 60fps)
     PLAYER_SIZE: 20,
     MAX_ENEMIES: 300,
@@ -54,7 +55,7 @@ export const CONFIG = {
     BOMBER_DEFAULT_RADIUS: 120, // used if data.js omits blastRadius
     // --- v2.5: polish + reflection -------------------------------------
     SEEN_BUILDS_CAP: 1000, // hard upper bound on unique builds tracked in totals
-    VERSION: '2.8.0'
+    VERSION: '3.0.0'
 };
 
 export const GameState = Object.freeze({
@@ -62,6 +63,7 @@ export const GameState = Object.freeze({
     PLAYING: 'playing',
     PAUSED: 'paused',
     LEVEL_UP: 'levelup',
+    CHECKPOINT: 'checkpoint',
     GAMEOVER: 'gameover',
     SETTINGS: 'settings'
 });

@@ -1,6 +1,6 @@
 {
     "name": "canvas-vampire-survivors",
-    "version": "2.8.0",
+    "version": "3.0.0",
     "description": "Vanilla JavaScript HTML5 Canvas roguelite inspired by Vampire Survivors. Zero runtime dependencies.",
     "main": "server.js",
     "type": "commonjs",

@@ -11,6 +11,8 @@
  *   - class EffectLayer  facade aggregating all three
  */
 
+import { AttackEffects } from './combat-art.js';
+
 export class ScreenFlash {
     constructor() {
         this.color = 'rgba(255,255,255,0)';
@@ -68,7 +70,7 @@ export class RingPulse {
     }
 }
 
-// Hit burst: tiny ring-of-dots used when a projectile connects. Capped count.
+// Short contact sparks, capped to avoid covering dense enemy groups.
 export class HitBursts {
     constructor() {
         this.bursts = [];
@@ -76,12 +78,12 @@ export class HitBursts {
     }
     emit(x, y, color = '255,255,255') {
         if (this.bursts.length >= this.max) this.bursts.shift();
-        this.bursts.push({ x, y, color, r: 2, life: 0.25 });
+        this.bursts.push({ x, y, color, r: 3, life: 1 });
     }
     update(dt) {
         for (let i = this.bursts.length - 1; i >= 0; i--) {
             const b = this.bursts[i];
-            b.r += 160 * dt;
+            b.r += 77 * dt;
             b.life -= 5 * dt;
             if (b.life <= 0) this.bursts.splice(i, 1);
         }
@@ -93,7 +95,12 @@ export class HitBursts {
             ctx.strokeStyle = `rgb(${b.color})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            for (let i = 0; i < 6; i++) {
+                const angle = i * Math.PI / 3 + 0.3;
+                const x = Math.cos(angle), y = Math.sin(angle);
+                ctx.moveTo(b.x + x * b.r, b.y + y * b.r);
+                ctx.lineTo(b.x + x * (b.r + 6 * b.life), b.y + y * (b.r + 6 * b.life));
+            }
             ctx.stroke();
             ctx.restore();
         }
@@ -176,6 +183,7 @@ export class EmojiRain {
 // follow-up pulse uses instead of a wall-clock setTimeout.
 export class EffectLayer {
     constructor() {
+        this.attacks = new AttackEffects();
         this.flash = new ScreenFlash();
         this.pulses = new RingPulse();
         this.hits = new HitBursts();
@@ -223,14 +231,17 @@ export class EffectLayer {
         this.delays.push(entry);
         return entry;
     }
-    update(dt, viewport) {
+    update(dt, viewport, worldPaused = false) {
         this.flash.update(dt);
-        this.pulses.update(dt);
-        this.hits.update(dt);
         // iter-20: the emoji rain needs the viewport height so drops can be
         // recycled when they fall past the bottom edge. Caller passes the
         // canvas h; we accept undefined to stay backwards-compat.
         this.emojiRain.update(dt, viewport && viewport.h);
+        // A delayed frost pulse must not hit while a menu or entrance covers the arena.
+        if (worldPaused) return;
+        this.attacks.update(dt);
+        this.pulses.update(dt);
+        this.hits.update(dt);
         if (this.delays.length) {
             for (let i = this.delays.length - 1; i >= 0; i--) {
                 const d = this.delays[i];
@@ -248,9 +259,12 @@ export class EffectLayer {
             }
         }
     }
-    render(ctx, w, h) {
+    renderWorld(ctx, player, reduced) {
+        this.attacks.render(ctx, player, reduced);
         this.pulses.render(ctx);
         this.hits.render(ctx);
+    }
+    render(ctx, w, h) {
         this.flash.render(ctx, w, h);
         // Emoji rain renders LAST (over the flash) so the celebration reads
         // through any tinted overlay that's also in flight.

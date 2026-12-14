@@ -11,22 +11,34 @@
 /* eslint-env serviceworker */
 /* global self, caches, fetch */
 
-const CACHE = 'survivor-v2.9.0';
+const CACHE = 'survivor-v3.1.0';
 const ASSETS = [
     './',
     './index.html',
     './styles.css',
     './manifest.json',
     './src/main.js',
+    './src/endless.js',
+    './src/run-rules.js',
+    './src/run-ui.js',
+    './src/powers.js',
+    './src/events.js',
+    './src/terrain.js',
+
     './src/config.js',
     './src/data.js',
     './src/entities.js',
+    './src/portraits.js',
+    './src/arrival.js',
     './src/weapons.js',
     './src/systems.js',
     './src/effects.js',
+    './src/combat-art.js',
     './src/audio.js',
     './src/input.js',
     './src/ui.js',
+    './src/upgrade-preview.js',
+    './src/hud-info.js',
     './src/i18n.js',
     './src/storage.js',
     './src/achievements.js',
