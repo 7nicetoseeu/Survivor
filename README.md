@@ -2,6 +2,10 @@
 
 > 一款基于 **HTML5 Canvas + 原生 JavaScript（ES 模块）** 打造的零运行时依赖 2D Roguelite 生存动作游戏，支持浏览器直接运行与多端输入（键盘 / 触屏摇杆 / 手柄）。
 
+<p align="center">
+  <img src="./pic/home-hero.jpg" alt="幸存者 v3.0 主菜单首页" width="82%" />
+</p>
+
 ---
 
 ## 🚀 快速启动与试玩
@@ -96,7 +100,10 @@ node server.js
 <p align="center">
   <img src="./pic/f293f8c05b698e33b6685999db82933ce41c12181d9d3e0ac78f8c2e926cb2de.png" alt="围城模式迷宫事件" width="48%" />
   &nbsp;
-  <img src="./pic/8720cf552aff517b2b9255d5d08326ed2cc66441b9778dacff245d3973f8f265.png" alt="四面楚歌包围怪潮与三首领同场" width="48%" />
+  <img src="./pic/event-safe-zone.jpg" alt="生存禁区缩圈与移动安全区事件" width="48%" />
+</p>
+<p align="center">
+  <img src="./pic/8720cf552aff517b2b9255d5d08326ed2cc66441b9778dacff245d3973f8f265.png" alt="四面楚歌包围怪潮与三首领同场" width="60%" />
 </p>
 
 ---
@@ -107,12 +114,14 @@ node server.js
 * **15 分钟检查点与无尽首领波次**（[`src/endless.js`](src/endless.js)）：突破 15 分钟后进入持续升级的多首领无尽轮次，检验终局构筑极限。
 
 <p align="center">
-  <img src="./pic/1955956ab250b0a59195c6d9bcfbc1f44b361aff14b84b2092b096fb7fe7a87d.png" alt="获得首领秘技预览" width="48%" />
+  <img src="./pic/boss-cutin-chrono.jpg" alt="首领降临特写演出（时空巫妖）" width="48%" />
   &nbsp;
-  <img src="./pic/f328127a9805bf8c9f7676e61fcfaa716976b963d73b2ebf3d4b6cbd367b3da3.png" alt="15分钟生存挑战完成与无尽入口" width="48%" />
+  <img src="./pic/1955956ab250b0a59195c6d9bcfbc1f44b361aff14b84b2092b096fb7fe7a87d.png" alt="获得首领秘技预览" width="48%" />
 </p>
 <p align="center">
-  <img src="./pic/2c9e2fc8af3cf0f9db14f56124944e26d80b3b5783e0c2ee7c4640ae02d01154.png" alt="无尽第4轮与黑暗降临事件" width="60%" />
+  <img src="./pic/f328127a9805bf8c9f7676e61fcfaa716976b963d73b2ebf3d4b6cbd367b3da3.png" alt="15分钟生存挑战完成与无尽入口" width="48%" />
+  &nbsp;
+  <img src="./pic/2c9e2fc8af3cf0f9db14f56124944e26d80b3b5783e0c2ee7c4640ae02d01154.png" alt="无尽第4轮与黑暗降临事件" width="48%" />
 </p>
 
 ---
