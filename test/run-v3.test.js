@@ -20,8 +20,8 @@ function arena(){
     return g;
 }
 
-test('only five blessings, glass recalculates from the complete build, focus keeps locked options',()=>{
-    assert.equal(Object.keys(blessings).length,5);
+test('nine blessings, glass recalculates from the complete build, focus keeps locked options',()=>{
+    assert.equal(Object.keys(blessings).length,9);
     const p=new Player(0,0);bless(p,'glass');assert.equal(p.maxHp,50);assert.equal(p.getDamageMult(),2);
     p.addPassive(PASSIVES.MAX_HP);p.recalculateStats();assert.equal(p.maxHp,60);
     p.weapons=[WEAPONS.WHIP,WEAPONS.MINE,WEAPONS.AXE].map(d=>new Weapon(d));p.recalculateStats();assert.equal(p.maxHp,72);
@@ -32,8 +32,8 @@ test('only five blessings, glass recalculates from the complete build, focus kee
 test('last stand precedes revives and captures fatal source',()=>{
     const g=arena(),p=g.player;bless(p,'life');p.takeDamage(150,g,'void_lord:contact');
     assert.deepEqual([p.hp,p.guard,p.invincibleTimer,p.lives],[1,90,2,2]);
-    for(let i=1;i>=0;i--){p.invincible=false;p.takeDamage(80,g);assert.equal(p.lives,i);assert.equal(p.hp,50);}
-    p.invincible=false;p.takeDamage(65,g,'reaper:shot');assert.ok(p.dead);assert.deepEqual(p.lastHit,{source:'reaper:shot',hp:50,taken:65});
+    for(let i=1;i>=0;i--){p.invincible=false;p.takeDamage(80,g);assert.equal(p.lives,i);assert.equal(p.hp,35);}
+    p.invincible=false;p.takeDamage(65,g,'reaper:shot');assert.ok(p.dead);assert.deepEqual(p.lastHit,{source:'reaper:shot',hp:35,taken:65});
 });
 test('independent boss contact damage and skill cards, no treasure boss progress',()=>{
     const g=arena(),p=g.player;g.gameTime=600;

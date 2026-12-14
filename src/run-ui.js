@@ -121,7 +121,7 @@ export function showReward(g,request){
         const elapsed=performance.now()-started;
         if(g.speedrunStart)g.speedrunStart+=elapsed;
         if(g._runStartWallClock)g._runStartWallClock+=elapsed;
-        if(isBless)bless(p,list[i]);
+        if(isBless){bless(p,list[i]);if(list[i]==='heir')g._applyHeirBlessing?.();}
         if(isBoss){p.addBossSkill(list[i]);g.audio.achievement();showReward(g,{kind:'learn',skills:[list[i]],source:list[i].source||list[i].id});return;}
         g.lastTime=performance.now();g.state=GameState.PLAYING;g.ui.updateHud(g);g._maybeTriggerLevelUp();
     }

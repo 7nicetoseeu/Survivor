@@ -1,6 +1,6 @@
 import { enterEndless, updateEndless } from './endless.js';
 import { EventDirector } from './events.js';
-import { bless, bossDamage, locked, pick, rewards } from './run-rules.js';
+import { bless, bossDamage, locked, pick, randomSkill, rewards, sample } from './run-rules.js';
 import { special, tickFields, renderFields, projectileHit, raise } from './powers.js';
 import { setupMenu, showReward } from './run-ui.js';
 import { drawTerrain, danger, updateDomain } from './terrain.js';
@@ -558,6 +558,7 @@ export class Game {
         this.effects = new EffectLayer();
         this._bossesSpawned.clear();
         this._bossWarnedAt.clear();
+        this._heirTwinRewarded = false;
         this._eliteWarned = false;
         this._eliteSpawned = false;
         this._spawnAccumulator = 0;
@@ -648,7 +649,7 @@ export class Game {
         this.audio.unlock();
         this.audio.startMusic();
         this.ui.updateHud(this);
-        if(this.chaos && this.replayActive)bless(this.player,this.replayBlessing);
+        if(this.chaos && this.replayActive){bless(this.player,this.replayBlessing);if(this.replayBlessing==='heir')this._applyHeirBlessing();}
         else if(this.chaos)showReward(this,{kind:'bless'});
         this.lastTime = performance.now();
         this._scheduleFrame();
@@ -1405,7 +1406,7 @@ export class Game {
             return;
         }
         if(!e.boss&&!e.elite&&!e.cleared){
-            if(this.player.blessing==='greed'&&!e.reinforcement&&Math.random()<0.2&&this.enemies.length<CONFIG.MAX_ENEMIES){
+            if(this.player.blessing==='greed'&&!e.reinforcement&&Math.random()<0.25&&this.enemies.length<CONFIG.MAX_ENEMIES){
                 const extra=new Enemy(e.x,e.y,ENEMIES.ZOMBIE,hpMult,dmgMult);extra.reinforcement=true;this.enemies.push(extra);
             }
             raise(this,e);
@@ -1424,9 +1425,19 @@ export class Game {
             this._pendingLevelUps = (this._pendingLevelUps || 0) + 1;
         }
         if (e.boss || e.elite) {
-            if(BOSS_SKILLS[e.id])this.rewardQueue.push({kind:'boss',source:e.id});
+            if (e.heirTwin) {
+                if (!this._heirTwinRewarded && BOSS_SKILLS[e.id]) {
+                    this._heirTwinRewarded = true;
+                    this.rewardQueue.push({ kind: 'boss', source: e.id });
+                }
+            } else if (BOSS_SKILLS[e.id]) {
+                this.rewardQueue.push({ kind: 'boss', source: e.id });
+            }
         }
         if (e.boss) {
+            if (this.player?.blessing === 'hunter') {
+                this.player.heal(this.player.maxHp * 0.3, this);
+            }
             this.shake(0.5);
             this.audio.explosion();
             this.achievements.onBossDefeated(e.id);
@@ -1700,7 +1711,7 @@ export class Game {
 
     _spawnLogic(dt, hpMult, dmgMult, diffSpawnMult) {
         const wave = this.currentWave;
-        const waveMult = (wave.spawnMult || 1)*(this.gameTime<210?1.4:1);
+        const waveMult = (wave.spawnMult || 1)*(this.gameTime<210?1.4:1)*(this.player?.blessing==='haste'?1.2:1);
         const maxEnemies = Math.min(CONFIG.MAX_ENEMIES, 28 + Math.floor(this.gameTime / 10));
         const interval = Math.max(0.2, 1.2 - this.gameTime / 200) / (diffSpawnMult * waveMult);
         this._spawnAccumulator = Math.min(interval*2,this._spawnAccumulator+dt);
@@ -1821,7 +1832,33 @@ export class Game {
 
     // --- Helpers ----------------------------------------------------------
     dropExp(x, y, amount) {
-        this.expOrbs.push(new ExpOrb(x, y, amount));
+        const orb = new ExpOrb(x, y, amount);
+        if (this.player?.blessing === 'magnet') {
+            orb.life = Math.min(orb.life, 12);
+        }
+        this.expOrbs.push(orb);
+    }
+
+    /**
+     * Grants 1 random boss power and spawns opening twin bosses for the
+     * `heir` blessing; only the first slain twin drops a power reward.
+     */
+    _applyHeirBlessing() {
+        const gift = randomSkill(this.player);
+        if (gift) this.player.addBossSkill(gift);
+        const twins = sample(Object.values(BOSSES), 2);
+        const baseAngle = Math.random() * Math.PI * 2;
+        const dist = CONFIG.SPAWN_RADIUS * 0.72;
+        twins.forEach((bossDef, idx) => {
+            const angle = baseAngle + idx * Math.PI;
+            const x = this.player.x + Math.cos(angle) * dist;
+            const y = this.player.y + Math.sin(angle) * dist;
+            const boss = new Enemy(x, y, bossDef, 0.45, 0.65);
+            boss.heirTwin = true;
+            this.enemies.push(boss);
+        });
+        this.audio.bossSpawn();
+        this.shake(0.8);
     }
     createParticles(x, y, color, n) {
         n=Math.min(n,512-this.particles.length);

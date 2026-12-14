@@ -10,17 +10,28 @@ export function sample(list, n, rng = Math.random) {
 }
 export const blessings = {
     focus: ['III','极致专精','Mastery','武器伤害 +70%｜限 3 把武器，溢出卡位封锁','+70% weapon damage. After 3 weapons new weapon cards are sealed.'],
-    greed: ['✧','贪婪之心','Greed','经验 +50%｜击杀小怪有 20% 概率增援一只','+50% XP. 20% chance of reinforcements on kill.'],
+    greed: ['✧','贪婪之心','Greed','经验 +38%｜击杀小怪有 25% 概率增援一只','+38% XP. 25% chance of reinforcements on kill.'],
     glass: ['◇','玻璃大炮','Glass Cannon','全部伤害 +100%｜最大生命始终减半','Double damage. Halve final maximum HP.'],
-    luck: ['✤','幸运眷顾','Fortune','每次升级提供 4 个选项','Choose from four upgrades per level.'],
-    life: ['♢','不死之身','Undying','复活 2 次，恢复半血并无敌 3 秒｜治疗减半','Revive twice at half HP with 3s immunity. Healing halved.']
+    luck: ['✤','幸运眷顾','Fortune','每次升级提供 4 个选项｜升级所需经验 +15%','Choose from four upgrades per level. Level-up XP required +15%.'],
+    life: ['♢','不死之身','Undying','复活 2 次，恢复 35% 生命并无敌 2 秒｜治疗减半','Revive twice at 35% HP with 2s immunity. Healing halved.'],
+    hunter: ['⚔','首领猎手','Boss Hunter','对精英与首领伤害 +45%，击败首领回血 30%｜对小怪伤害 -12%','+45% damage to elites & bosses, heal 30% HP on boss kill. -12% damage to normal enemies.'],
+    magnet: ['◎','磁暴拾荒','Scavenger Surge','拾取范围 +100%，移速 +12%｜经验晶体 12 秒后消失','+100% pickup range, +12% move speed. XP orbs expire after 12s.'],
+    haste: ['⚡','高压试炼','Frenzy Trial','经验获取 +30%，刷怪频率 +20%｜敌人移速 +15%','+30% XP gain, +20% spawn rate. Enemy move speed +15%.'],
+    heir: ['♛','秘技传承者','Heir of Secrets','开局随机获 1 个首领秘技且冷却 -25%｜开局即战双首领，仅首个阵亡首领掉落秘技','Start with 1 random boss power & -25% cooldown. Start against twin bosses; only the first slain grants a power.']
 };
 export const blessingName = id => text(blessings[id][1],blessings[id][2]);
 export function bless(p, id) {
     p.blessing = id;
     p.lives = id === 'life' ? 2 : 0;
+    if (id === 'luck') p.expToNext = Math.round(p.expToNext * 1.15);
     p.recalculateStats();
 }
+export const randomSkill = (p, rng = Math.random) => {
+    const pool = [...Object.values(BOSS_SKILLS), ...Object.values(extras)].filter(
+        d => !p?.bossSkills?.some(s => s.def.id === d.id)
+    );
+    return pool.length ? pick(pool, rng) : null;
+};
 export function locked(p, option) {
     return p.blessing === 'focus' && p.weapons.length >= 3 && option?.type === 'weapon' &&
         !p.weapons.some(w => w.id === option.data.id);

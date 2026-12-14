@@ -128,7 +128,8 @@ export class Player {
             for (const bs of this.bossSkills) {
                 bs.timer -= dt;
                 if (bs.timer <= 0) {
-                    bs.timer = bs.def.cooldown * Math.max(0.4, this.getCooldownMult());
+                    const heirMult = this.blessing === 'heir' ? 0.75 : 1;
+                    bs.timer = bs.def.cooldown * Math.max(0.4, this.getCooldownMult()) * heirMult;
                     game.triggerBossSkill?.(this, bs.def);
                 }
             }
@@ -247,13 +248,15 @@ export class Player {
         return Math.max(0.2, mult);
     }
     getSpeedMult() {
-        return Math.max(0.25, this._passiveMult('speedMult') * this._synergyMult('speedMult'));
+        const blessMult = this.blessing === 'magnet' ? 1.12 : 1;
+        return Math.max(0.25, this._passiveMult('speedMult') * this._synergyMult('speedMult') * blessMult);
     }
     getExpMult() {
-        return this._passiveMult('expMult') * (this.blessing === 'greed' ? 1.5 : 1);
+        const blessMult = this.blessing === 'greed' ? 1.38 : this.blessing === 'haste' ? 1.3 : 1;
+        return this._passiveMult('expMult') * blessMult;
     }
     getMagnetRange() {
-        let mult = 1;
+        let mult = this.blessing === 'magnet' ? 2 : 1;
         for (const group of [this.passives, this.bonus]) for (const id in group) {
             const p = group[id];
             const v = p.def.effect.magnetMult;
@@ -271,6 +274,9 @@ export class Player {
         return this.getSynergyState().directional?.tier >= 3 ? 2.5 : 2;
     }
     applyDamageBonuses(enemy, dmg) {
+        if (this.blessing === 'hunter' && enemy) {
+            dmg *= enemy.boss || enemy.elite ? 1.45 : 0.88;
+        }
         const syn = this.getSynergyState();
         if (syn.burst_trap?.tier >= 3 && enemy && enemy.maxHp > 0) {
             const t3 = SYNERGIES.burst_trap.tier3;
@@ -352,10 +358,10 @@ export class Player {
             game?.createParticles?.(this.x,this.y,'#ffde94',28);
         } else if (this.hp <= 0 && this.lives > 0) {
             this.lives--;
-            this.hp = this.maxHp/2;
-            this.invincibleTimer = 3;
+            this.hp = Math.max(1, this.maxHp * 0.35);
+            this.invincibleTimer = 2;
             for (const shot of game?.enemyProjectiles || []) if (Math.hypot(shot.x-this.x,shot.y-this.y)<320) shot.shouldRemove = true;
-            game?.createFloatingText?.(text('复生 · 无敌 3 秒','Reborn · 3s'),this.x,this.y-60,'#a6ffe1');
+            game?.createFloatingText?.(text('复生 · 无敌 2 秒','Reborn · 2s'),this.x,this.y-60,'#a6ffe1');
         }
         this.unhitTimer = 0;
         // Authoritative no-hit flag: once set, it stays set for the rest of
@@ -482,7 +488,8 @@ export class Enemy {
 
         // Decay slow timer.
         if (this.slowTimer > 0) this.slowTimer -= dt;
-        const slowMult = this.slowTimer > 0 ? 1 - (this.slowPct || 0) : 1;
+        const speedBless = game?.player?.blessing === 'haste' ? 1.15 : 1;
+        const slowMult = (this.slowTimer > 0 ? 1 - (this.slowPct || 0) : 1) * speedBless;
 
         // --- Bomber: chase normally until close, then fuse + detonate. ---
         if (this.bomber) {
