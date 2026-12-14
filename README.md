@@ -48,6 +48,12 @@ node server.js
   * **幸运眷顾**（每次升级提供 4 个选项）
   * **不死之身**（复活 2 次，恢复半血并无敌 3 秒｜治疗减半）
 
+<p align="center">
+  <img src="./pic/6cd171cb4b908dfa06c816b55dc66192a2e6b7489bcaf2e85847c86b66bc0b0e.png" alt="出战准备与流派模式选择" width="48%" />
+  &nbsp;
+  <img src="./pic/3ea6169e57b6fa0b9f0eb7cae3aa9482f795dd5bfa7a14239f654ec2a2d95adf.png" alt="选择开局祝福" width="48%" />
+</p>
+
 ---
 
 ### 2. 三维成长构筑体系：4 套流派羁绊 × 36 种武器变异 × 5 级终极进化
@@ -63,6 +69,17 @@ node server.js
 2. **36 种三级随机变异**（[`src/run-rules.js`](src/run-rules.js)）：12 把武器在升至 **Lv.3** 时各拥有 3 条随机变异分支（如圣鞭的「雷霆/鲜血/幻影之鞭」、飞刀的「弹射/分裂/穿透爆炸」、魔导杖的「多重/寒冰/黑洞魔弹」等）。
 3. **5 级终极质变**：升至 **Lv.5** 触发武器进化形态，彻底改变弹道与清屏能力。
 
+<p align="center">
+  <img src="./pic/c4775366b43d494e1feaaca473c1cdf9b673d95251cc30f67702c13160f7a160.png" alt="升级界面与武器动态预览" width="48%" />
+  &nbsp;
+  <img src="./pic/a9a2eed1629667d2a3ead6979095b056b6f39a231776d8f4f7c51231eb2f6799.png" alt="Lv.3 武器随机变异" width="48%" />
+</p>
+<p align="center">
+  <img src="./pic/fea8cee0732ad26cbd81adcc22b3023c62d42764eed2ee6ab2b08c2de86e75d1.png" alt="幸运眷顾4选项与高风险契约卡片" width="48%" />
+  &nbsp;
+  <img src="./pic/719a1fa0b718ea5dfa57bde1c70ebd5742d64d197441799a2fe01d971446b2c5.png" alt="后期构筑成型战斗实机" width="48%" />
+</p>
+
 ---
 
 ### 3. 7 种动态战场随机事件（[`src/events.js`](src/events.js)）
@@ -76,6 +93,12 @@ node server.js
 * **围城模式**：外墙封闭形成迷宫巷战，敌人与弹丸可穿墙。
 * **空间位移**：每 10 秒触发全图随机传送，提前 2 秒在地面显示预警落点。
 
+<p align="center">
+  <img src="./pic/f293f8c05b698e33b6685999db82933ce41c12181d9d3e0ac78f8c2e926cb2de.png" alt="围城模式迷宫事件" width="48%" />
+  &nbsp;
+  <img src="./pic/8720cf552aff517b2b9255d5d08326ed2cc66441b9778dacff245d3973f8f265.png" alt="四面楚歌包围怪潮与三首领同场" width="48%" />
+</p>
+
 ---
 
 ### 4. 首领战斗重构 × 12 种首领继承秘技 × 无尽挑战
@@ -83,11 +106,26 @@ node server.js
 * **12 种首领继承秘技**（[`src/powers.js`](src/powers.js)、[`src/run-rules.js`](src/run-rules.js)）：击败精英或首领后，可从基础招牌技与高阶分支秘技中领悟强力自动技能（不占用武器槽位），涵盖：**血月爆破 / 熔岩轨迹**、**死神弹幕 / 死亡镰轮**、**亡灵法阵 / 亡者军团**、**虚空震荡 / 虚空裂隙**、**极寒冲击 / 永冻领域**、**时空脉冲 / 时间停滞**。
 * **15 分钟检查点与无尽首领波次**（[`src/endless.js`](src/endless.js)）：突破 15 分钟后进入持续升级的多首领无尽轮次，检验终局构筑极限。
 
+<p align="center">
+  <img src="./pic/1955956ab250b0a59195c6d9bcfbc1f44b361aff14b84b2092b096fb7fe7a87d.png" alt="获得首领秘技预览" width="48%" />
+  &nbsp;
+  <img src="./pic/f328127a9805bf8c9f7676e61fcfaa716976b963d73b2ebf3d4b6cbd367b3da3.png" alt="15分钟生存挑战完成与无尽入口" width="48%" />
+</p>
+<p align="center">
+  <img src="./pic/2c9e2fc8af3cf0f9db14f56124944e26d80b3b5783e0c2ee7c4640ae02d01154.png" alt="无尽第4轮与黑暗降临事件" width="60%" />
+</p>
+
 ---
 
 ### 5. 交互体验、数值曲线与战斗表现升级
 * **数值曲线与防秒杀**：拆分敌人生命与伤害的后期成长倍率，引入防秒杀保护机制，优化首领碰撞伤害与前中期（含 `2:30` 血月典狱长精英事件）刷怪节奏。
 * **HUD 与信息可读性**（[`src/upgrade-preview.js`](src/upgrade-preview.js)、[`src/hud-info.js`](src/hud-info.js)、[`src/combat-art.js`](src/combat-art.js)）：升级界面实时展示武器动态数值预览与羁绊成长路线；战斗中提供武器攻击可视化特效、低生命心率警示、动态地形表现及结算死亡原因展示。
+
+<p align="center">
+  <img src="./pic/d3b2d8bdc03fb77d48233b5f5fd60899f378e1b84cab88e1dcb1fd60c215084d.png" alt="无尽挑战结算与死亡原因展示" width="48%" />
+  &nbsp;
+  <img src="./pic/7fdfc9fb9ba98b8640673d33057d96d6f387c7e842657ac5d800e08cf94c9cbb.png" alt="低生命红屏反馈与死亡结算" width="48%" />
+</p>
 
 ---
 
