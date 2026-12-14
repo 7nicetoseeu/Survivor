@@ -768,6 +768,7 @@ export class Game {
     startTutorialRun() {
         this.tutorial = new TutorialState();
         this.tutorial.start();
+        this._tutorialChoiceShown = false;
         this.audio.unlock();
         this.speedrunMode = false;
         this.dailyMode = false;
@@ -816,6 +817,14 @@ export class Game {
                 this.save.flags.tutorialDone = true;
                 saveSave(this.save);
                 this._announce(_t('tutorialDone'));
+                if (!this._tutorialChoiceShown) {
+                    this._tutorialChoiceShown = true;
+                    if (typeof window !== 'undefined' && this._tutorialKeyHandler) {
+                        window.removeEventListener('keydown', this._tutorialKeyHandler, true);
+                        this._tutorialKeyHandler = null;
+                    }
+                    this._showTutorialCompleteChoice();
+                }
             }
             return;
         }
@@ -824,6 +833,50 @@ export class Game {
             <span class="tutorial-body">${_t(`tutorial_${prompt.id}_body`) || prompt.body}</span>
             <span class="tutorial-skip-hint">${_t('tutorialSkipHint')}</span>`;
         banner.style.display = 'block';
+    }
+
+    /**
+     * Offer a direct transition into Chaos Loop right after the 5-step
+     * tutorial finishes, so first-time players don't stay stuck in Classic
+     * and miss the signature mode.
+     */
+    _showTutorialCompleteChoice() {
+        if (typeof document === 'undefined') return;
+        let overlay = document.getElementById('tutorialCompleteChoice');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'tutorialCompleteChoice';
+            overlay.className = 'tutorial-offer';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-live', 'polite');
+            overlay.style.display = 'none';
+            const container = document.getElementById('gameContainer');
+            container?.appendChild(overlay);
+        }
+        overlay.innerHTML = `
+            <div class="overlay-card tutorial-offer-card">
+                <h2>${_t('tutorialDoneTitle')}</h2>
+                <p class="subtitle">${_t('tutorialDoneDesc')}</p>
+                <div class="btn-row">
+                    <button id="tutorialEnterChaosBtn" class="btn primary">${_t('tutorialEnterChaos')}</button>
+                    <button id="tutorialStayClassicBtn" class="btn ghost">${_t('tutorialStayClassic')}</button>
+                </div>
+            </div>`;
+        overlay.style.display = 'flex';
+        overlay.querySelector('#tutorialEnterChaosBtn')?.addEventListener('click', () => {
+            overlay.style.display = 'none';
+            this.ui.hidePause();
+            this.save.settings.runMode = 'chaos';
+            saveSave(this.save);
+            this.tutorial = new TutorialState();
+            this.start();
+        });
+        overlay.querySelector('#tutorialStayClassicBtn')?.addEventListener('click', () => {
+            overlay.style.display = 'none';
+            if (this.state === GameState.PAUSED) {
+                this.togglePause();
+            }
+        });
     }
 
     /**

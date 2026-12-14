@@ -123,6 +123,11 @@ const STRINGS = {
         skipTutorial: 'Skip',
         tutorialSkipHint: 'Press Esc to skip.',
         tutorialDone: 'Tutorial complete!',
+        tutorialDoneTitle: 'Tutorial Complete!',
+        tutorialDoneDesc:
+            'Basics mastered! Jump into Chaos Loop for random maps, opening blessings, weapon mutations, and dynamic battlefield events.',
+        tutorialEnterChaos: 'Enter Chaos Loop (Recommended)',
+        tutorialStayClassic: 'Stay in Classic & Warm Up',
         replayLastRun: 'Replay Last Run',
         noReplay: 'No replay saved yet — finish a run first.',
         replaySpeed: 'Speed',
@@ -484,6 +489,11 @@ const STRINGS = {
         skipTutorial: '跳过',
         tutorialSkipHint: '按 Esc 跳过。',
         tutorialDone: '教学完成！',
+        tutorialDoneTitle: '教学完成！准备正式出战',
+        tutorialDoneDesc:
+            '基础操作已掌握！推荐立即体验本作招牌玩法【混沌轮回】：随机地图 + 开局祝福 + 武器变异 + 每分钟动态事件。',
+        tutorialEnterChaos: '立即进入【混沌轮回】（推荐）',
+        tutorialStayClassic: '留在本局继续热身',
         replayLastRun: '重播上一局',
         noReplay: '还没有可重播的对局——先打完一把吧。',
         replaySpeed: '速度',
