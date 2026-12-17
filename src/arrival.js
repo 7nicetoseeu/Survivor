@@ -44,7 +44,8 @@ export function drawWarning(c, info, w, h, activeBoss, reduced) {
     const color = bossColors[boss.id];
     c.save();
     c.translate(w / 2, activeBoss ? 118 : 48);
-    c.scale(0.78,0.78);
+    const scale = w < 1000 ? 1.13 : 0.78;
+    c.scale(scale, scale);
     c.textBaseline = 'middle';
     c.textAlign = 'left';
     c.font = `bold 19px ${font}`;

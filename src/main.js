@@ -525,6 +525,24 @@ export class Game {
     _resize() {
         const container = document.getElementById('gameContainer');
         if (!container) return;
+        this.input.joystick?.reset();
+        const touch = window.matchMedia('(pointer: coarse)').matches;
+        const portrait = touch && window.innerHeight > window.innerWidth;
+        const width = portrait ? 800 : CONFIG.CANVAS_WIDTH;
+        const height = portrait ? 960 : CONFIG.CANVAS_HEIGHT;
+        if (this.canvas.width !== width || this.canvas.height !== height) {
+            this.canvas.width = width;
+            this.canvas.height = height;
+            if (this.player) {
+                this._updateCamera();
+                this.render(0);
+            }
+        }
+        if (touch) {
+            container.style.width = '100%';
+            container.style.height = '100%';
+            return;
+        }
         const w = Math.min(window.innerWidth - 16, CONFIG.CANVAS_WIDTH);
         const h = Math.min(window.innerHeight - 16, CONFIG.CANVAS_HEIGHT);
         const scale = Math.min(w / CONFIG.CANVAS_WIDTH, h / CONFIG.CANVAS_HEIGHT);
@@ -533,6 +551,7 @@ export class Game {
     }
 
     start() {
+        this.input.joystick?.reset();
         this.state = GameState.PLAYING;
         this.gameTime = 0;
         this.kills = 0;
@@ -829,10 +848,25 @@ export class Game {
             }
             return;
         }
+        if (banner.dataset.step === prompt.id && banner.style.display === 'block') return;
+        banner.dataset.step = prompt.id;
         banner.innerHTML = `
             <strong>${_t(`tutorial_${prompt.id}_title`) || prompt.title}</strong>
             <span class="tutorial-body">${_t(`tutorial_${prompt.id}_body`) || prompt.body}</span>
             <span class="tutorial-skip-hint">${_t('tutorialSkipHint')}</span>`;
+        if (window.matchMedia('(pointer: coarse)').matches) {
+            const skip = document.createElement('button');
+            skip.textContent = _t('skipTutorial');
+            skip.onclick = () => {
+                this.tutorial.skip();
+                this._renderTutorialBanner();
+                this.save.flags.tutorialDone = true;
+                saveSave(this.save);
+                window.removeEventListener('keydown', this._tutorialKeyHandler, true);
+                this._tutorialKeyHandler = null;
+            };
+            banner.querySelector('.tutorial-skip-hint').replaceWith(skip);
+        }
         banner.style.display = 'block';
     }
 
@@ -951,6 +985,7 @@ export class Game {
 
     togglePause() {
         if (this.state === GameState.PLAYING) {
+            this.input.joystick?.reset();
             this.state = GameState.PAUSED;
             this.ui.showPause();
             this.audio.stopMusic();
@@ -994,6 +1029,7 @@ export class Game {
             else this._endReplay();
             return;
         }
+        this.input?.joystick?.reset();
         this.state = GameState.CHECKPOINT;
         this.audio.stopMusic();
         this.audio.achievement();
@@ -1018,6 +1054,7 @@ export class Game {
 
     gameOver() {
         if (this.state === GameState.GAMEOVER) return;
+        this.input?.joystick?.reset();
         this.state = GameState.GAMEOVER;
         cancelAnimationFrame(this.raf);
         this.audio.stopMusic();
@@ -1172,10 +1209,17 @@ export class Game {
         // iter-14: pull the gamepad once per frame so axes + button edges
         // are fresh by the time update() reads `getMoveVector`. Safe no-op
         // when no pad is attached.
+        if (this.state !== GameState.PLAYING) this.input.joystick?.reset();
         this.input.pollGamepad?.();
         const worldPaused = this.state !== GameState.PLAYING || !!this.arrival || !!this.events?.build;
         if (this.state === GameState.PLAYING) {
-            if (this.arrival) {
+            if (this.events?.build > 0) {
+                // The wall animation uses frame time. The combat clock, including delayed
+                // hits and transient art, resumes together on the next playable frame.
+                this.events.build = Math.max(0, this.events.build - dt);
+                if (this.speedrunStart) this.speedrunStart += elapsed;
+                if (this._runStartWallClock) this._runStartWallClock += elapsed;
+            } else if (this.arrival) {
                 // Freeze the world, replay inputs and both wall clocks during the cut-in.
                 this.arrival.age += dt;
                 if (this.speedrunStart) this.speedrunStart += elapsed;
@@ -1324,8 +1368,8 @@ export class Game {
      */
     _updateCamera() {
         if (!this.player) return;
-        const vw = CONFIG.CANVAS_WIDTH;
-        const vh = CONFIG.CANVAS_HEIGHT;
+        const vw = this.canvas?.width || CONFIG.CANVAS_WIDTH;
+        const vh = this.canvas?.height || CONFIG.CANVAS_HEIGHT;
         const aw = CONFIG.ARENA_WIDTH ?? vw;
         const ah = CONFIG.ARENA_HEIGHT ?? vh;
         let wx = this.player.x - vw / 2;
@@ -2213,7 +2257,7 @@ export class Game {
         //    against an arena edge and a sliver would otherwise be unfilled.
         const bg = getBackgroundFor(this.stageId);
         ctx.fillStyle = bg.fill;
-        ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
         // 2) World-space pass: translate by -camera + shake so entity coords
         //    (which live in arena space) project into the viewport.
@@ -2222,6 +2266,7 @@ export class Game {
 
         this._drawGrid();
         drawTerrain(ctx,this);
+        const inMaze = this.events?.current?.id === 'maze';
         this.events?.world(ctx,this);
         renderFields(ctx,this);
         this._renderTelegraphs(ctx);
@@ -2232,15 +2277,27 @@ export class Game {
         for (const o of this.expOrbs) o.render(ctx);
         for (const m of this.mines) m.render(ctx);
         for (const e of this.enemies) e.render(ctx);
+        if (inMaze) {
+            ctx.save();
+            ctx.globalAlpha = 0.48;
+        }
         this.effects.renderWorld(ctx, this.player, reduced);
+        if (inMaze) {
+            ctx.globalAlpha = 0.68;
+            for (const p of this.projectiles) p.render(ctx, reduced);
+            ctx.restore();
+        }
         if (this.player) {
             const whip = this.player.weapons.find((w) => w.id === 'whip');
             if (whip && !whip.isEvolved()) drawWhip(ctx, this.player, whip, reduced);
+            if (inMaze) this.events.outline(ctx);
             this.player.render(ctx);
             // Orbit shards live on the weapon, so render per-weapon extras here.
             for (const w of this.player.weapons) w.renderExtras?.(ctx, reduced);
         }
-        for (const p of this.projectiles) p.render(ctx, reduced);
+        if (!inMaze) {
+            for (const p of this.projectiles) p.render(ctx, reduced);
+        }
         for (const ep of this.enemyProjectiles) ep.render(ctx);
         for (const p of this.particles) p.render(ctx);
         for (const t of this.floatingTexts) t.render(ctx);
@@ -2249,7 +2306,7 @@ export class Game {
 
         // 3) Screen-space effects (flash, warnings, vignette) on top — these
         //    render relative to the viewport, not the world.
-        const { CANVAS_WIDTH: w, CANVAS_HEIGHT: h } = CONFIG;
+        const { width: w, height: h } = this.canvas;
         this.events?.screen(ctx,this);
         this.effects.render(ctx, w, h);
         danger(ctx,this);
@@ -2275,8 +2332,8 @@ export class Game {
         const size = CONFIG.GRID_SIZE;
         const cx = this.camera.worldX;
         const cy = this.camera.worldY;
-        const vw = CONFIG.CANVAS_WIDTH;
-        const vh = CONFIG.CANVAS_HEIGHT;
+        const vw = this.canvas?.width || CONFIG.CANVAS_WIDTH;
+        const vh = this.canvas?.height || CONFIG.CANVAS_HEIGHT;
         const startX = Math.floor(cx / size) * size;
         const startY = Math.floor(cy / size) * size;
         for (let x = startX; x <= cx + vw; x += size) {

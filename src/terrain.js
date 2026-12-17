@@ -1,7 +1,6 @@
 import { bossColors } from './portraits.js';
-import { CONFIG } from './config.js';
 const tau=Math.PI*2;
-const {CANVAS_WIDTH:w,CANVAS_HEIGHT:h}=CONFIG;
+
 const motifs = {
     forest:['#304c4c','#192f36','M-4 10H4V0H-4Z M0 -39L-17 -12H-11L-22 3H22L11 -12H17Z','M0 -39L-17 -12H-11L-22 3H0Z'],
     crypt:['#4b435b','#292639','M-17 8V2H-13V-18Q0 -38 13 -18V2H17V8Z','M-2 -21H2V-16H8V-12H2V-4H-2V-12H-8V-16H-2Z'],
@@ -36,6 +35,7 @@ export function updateDomain(g,dt){
     }
 }
 export function drawTerrain(c,g){
+    const {width:w,height:h} = c.canvas;
     const x=g.camera.worldX,y=g.camera.worldY;
     c.save();c.globalAlpha=0.68;
     for(let i=0;i<34;i++) {
@@ -60,6 +60,7 @@ export function drawTerrain(c,g){
     c.restore();
 }
 export function danger(c,g){
+    const {width:w,height:h} = c.canvas;
     const hp=g.player.hp/g.player.maxHp;
     if(hp>0.3&&!g.hurtFlash)return;
     const pulse=g._reducedMotion()?0:Math.pow(Math.max(0,Math.cos((g.nextBeat-g.gameTime)*tau/(0.44+hp*2.6))),4);

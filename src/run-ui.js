@@ -44,7 +44,7 @@ export function setupMenu(g){
         for(const pane of root.querySelectorAll('section'))pane.hidden=pane.id!==id;
         root.classList.toggle('preparing',id==='deploy');
         q('btnSettings').hidden=id==='deploy';
-        (id==='deploy'?q('btnDeploy'):q(id).querySelector('button')).focus();
+        (id==='deploy'?q('btnDeploy'):q(id).querySelector('button')).focus({preventScroll:true});
     }
     g.home=()=>page('landing');
     q('btnStart').onclick=()=>page('deploy');
@@ -94,6 +94,7 @@ function skillPreview(canvas,id,mode,reduced){
 export function showReward(g,request){
     const box=document.getElementById('runReward'),p=g.player;
     const {kind,weapon:w,skills,source}=request;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
     const isBless=kind==='bless',isMutation=kind==='mutation',isBoss=kind==='boss';
     const list=isBless?sample(Object.keys(blessings),3):isMutation?[0,1,2]:skills;
     const started=performance.now(),reduced=g._reducedMotion();
@@ -137,7 +138,14 @@ export function showReward(g,request){
             if(selectable){card.onpointerenter=card.onfocus=()=>{for(const other of previews)if(other!==fx)other.stop();fx.play();};card.onpointerleave=card.onblur=()=>fx.stop();}
             else fx.play();
         }
-        if(selectable)card.onclick=()=>finish(i);
+        if (selectable) card.onclick = e => {
+            if (touch && isBoss && e.target.tagName === 'CANVAS') {
+                card.focus();
+                previews[i].play();
+                return;
+            }
+            finish(i);
+        };
     }
     function onKey(e){
         if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -151,9 +159,14 @@ export function showReward(g,request){
         else if(/^[123]$/.test(e.key))finish(Number(e.key)-1);
     }
     window.addEventListener('keydown',onKey,true);
-    if(selectable){row.firstChild.focus();note.textContent=text('数字键快速选择　·　方向键切换　·　回车确认','Number to choose  /  Arrows to browse  /  Enter to confirm');}
+    if(selectable){
+        row.firstChild.focus({preventScroll:true});
+        note.textContent = touch
+            ? (isBoss ? text('点画面预览，点技能名称确认','Tap the preview to play. Tap the name to choose.')
+                : text('点击卡片选择祝福','Tap a blessing to select'))
+            : text('数字键快速选择　·　方向键切换　·　回车确认','Number to choose  /  Arrows to browse  /  Enter to confirm');}
     else {
-        note.innerHTML=`<button>${text('空格　继续','Space · Continue')}</button>`;note.firstChild.onclick=()=>finish();
+        note.innerHTML=`<button>${touch ? text('点击继续','Tap to continue') : text('空格　继续','Space · Continue')}</button>`;note.firstChild.onclick=()=>finish();
         if(isMutation){
             note.insertAdjacentText('afterbegin',text('随机变异　·　','Random mutation  '));
             reveal=setTimeout(revealResult,reduced?0:780);

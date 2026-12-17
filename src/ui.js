@@ -702,7 +702,10 @@ export class UI {
         }
         this.showingPreviewGuide = picks.some((up) => up.type === 'weapon'&&!locked(player,up)) &&
             !this.game.save.flags?.weaponPreviewSeen;
-        this.els.upgradeHint.textContent = t('previewGuide');
+        const touch = window.matchMedia('(pointer: coarse)').matches;
+        this.els.upgradeHint.textContent = touch
+            ? text('点武器画面预览，点名称或说明选择升级','Tap weapon art to preview. Tap its name or description to choose.')
+            : t('previewGuide');
         this.els.upgradeHint.hidden = !this.showingPreviewGuide;
         this.els.levelUpMenu.querySelector('.upgrade-keys').textContent = t('upgradeKeys');
         this.els.levelUpMenu.querySelector('h2').textContent = t('chooseUpgrade');
@@ -710,7 +713,7 @@ export class UI {
         const allLocked=sealed.every(Boolean);
         const help=this.els.levelUpMenu.querySelector('.upgrade-keys');
         if(count===4)help.textContent=text('1 / 2 / 3 / 4  快速选择　·　方向键切换　·　回车确认','1 / 2 / 3 / 4  ·  Arrows to select  ·  Enter to confirm');
-        if(allLocked){help.innerHTML=`<button class="pass-draft">${text('全部封锁 · 空格跳过本次升级','All sealed · Space to pass')}</button>`;
+        if(allLocked){help.innerHTML=`<button class="pass-draft">${touch ? text('全部封锁 · 点击跳过','All sealed · Tap to pass') : text('全部封锁 · 空格跳过本次升级','All sealed · Space to pass')}</button>`;
             help.firstChild.onclick=()=>onPick(null);}
         let picked = false;
         const select = (index) => {
@@ -827,7 +830,7 @@ export class UI {
             const sample = kind === 'weapon' ? weaponPreview(canvas, up.data, next, player.buildMode, reduced,existing?.mutation) : null;
             if(sample){
                 for(const node of div.querySelectorAll('.track')) {
-                    node.onpointerenter=()=>{preview(null);preview(weaponPreview(canvas,up.data,node.classList.contains('evo')?5:3,player.buildMode,reduced,existing?.mutation??(node.classList.contains('mut')?'cycle':null)));};
+                    node.onpointerenter=e=>{if(e.pointerType==='touch')return;preview(null);preview(weaponPreview(canvas,up.data,node.classList.contains('evo')?5:3,player.buildMode,reduced,existing?.mutation??(node.classList.contains('mut')?'cycle':null)));};
                     node.onpointerleave=()=>preview(sample);
                 }
             }
@@ -838,7 +841,7 @@ export class UI {
             div.addEventListener('focus', () => preview(sample));
             div.addEventListener('blur', () => { if (activePreview === sample) preview(null); });
             div.addEventListener('click', (e) => {
-                if (sample && e.target.closest('.play-sample')) {
+                if (sample && e.target.closest(touch ? '.upgrade-art' : '.play-sample')) {
                     preview(sample);
                     return;
                 }
@@ -871,6 +874,7 @@ export class UI {
             preview(null);
         };
         this.els.levelUpMenu.style.display = 'flex';
+        this.els.levelUpMenu.querySelector('.levelup').scrollTop = 0;
         (allLocked?help.firstChild:options.children[sealed.indexOf(false)]).focus({preventScroll:true});
     }
 

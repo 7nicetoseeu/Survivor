@@ -3,7 +3,7 @@
  * @description Unified input layer — keyboard, mouse, gamepad, and a virtual
  * touch joystick — exposing a single normalised move vector to gameplay code.
  * Mobile polish: 15% inner deadzone, squared response curve on the outer
- * band, edge double-tap to toggle pause.
+ * band and single-pointer capture.
  *
  * iter-14 added a real Gamepad polling loop. The browser's Gamepad API is
  * pull-based: the page only sees current state when it reads
@@ -29,7 +29,6 @@
 import { DEFAULT_KEYMAP, cloneKeymap } from './keymap.js';
 
 const JOYSTICK_DEADZONE = 0.15;
-const DOUBLE_TAP_WINDOW_MS = 260;
 const GAMEPAD_AXIS_DEADZONE = 0.18;
 
 // Standard mapping (Xbox / DS4) — these indices are stable across the major
@@ -86,7 +85,6 @@ export class InputManager {
         this.onGamepadCancel = () => {};
         this.onGamepadCycleNext = () => {};
         this.onGamepadCyclePrev = () => {};
-        this._lastEdgeTapAt = 0;
         // Previous-frame button snapshot for edge detection.
         this._prevButtons = [];
         // Bookkeeping for the special-skill button on touch (iter-14).
@@ -151,26 +149,6 @@ export class InputManager {
         this.listeners.push(['keydown', kd, target]);
         this.listeners.push(['keyup', ku, target]);
         this.listeners.push(['blur', blur, target]);
-
-        // Touch edge double-tap → pause. Registered on the document so the
-        // gesture works anywhere outside the joystick pad.
-        const onTouchStart = (e) => {
-            if (!e.touches || e.touches.length === 0) return;
-            const t = e.touches[0];
-            const w = window.innerWidth;
-            const edgeLeft = t.clientX < w * 0.12;
-            const edgeRight = t.clientX > w * 0.88;
-            if (!edgeLeft && !edgeRight) return;
-            const now = Date.now();
-            if (now - this._lastEdgeTapAt < DOUBLE_TAP_WINDOW_MS) {
-                this._lastEdgeTapAt = 0;
-                this.onTogglePause();
-            } else {
-                this._lastEdgeTapAt = now;
-            }
-        };
-        document.addEventListener('touchstart', onTouchStart, { passive: true });
-        this.listeners.push(['touchstart', onTouchStart, document]);
     }
 
     detach() {
@@ -321,46 +299,43 @@ class VirtualJoystick {
         this.base = base;
         this.knob = knob;
         this.cb = cb;
-        this.active = false;
-        this.cx = 0;
-        this.cy = 0;
-        this.maxR = 60;
-
-        const start = (e) => {
-            this.active = true;
-            const t = e.touches ? e.touches[0] : e;
+        this.pointer = null;
+        const start = e => {
+            if (this.pointer !== null || e.button !== 0) return;
             const rect = base.getBoundingClientRect();
             this.cx = rect.left + rect.width / 2;
             this.cy = rect.top + rect.height / 2;
-            this._update(t.clientX, t.clientY);
+            this.maxR = Math.max(1, (rect.width - knob.offsetWidth) / 2);
+            base.setPointerCapture(e.pointerId);
+            this.pointer = e.pointerId;
+            this._update(e.clientX, e.clientY);
             e.preventDefault();
         };
-        const move = (e) => {
-            if (!this.active) return;
-            const t = e.touches ? e.touches[0] : e;
-            this._update(t.clientX, t.clientY);
-            e.preventDefault();
+        const move = e => {
+            if (e.pointerId === this.pointer) this._update(e.clientX, e.clientY);
         };
-        const end = () => {
-            this.active = false;
-            knob.style.transform = 'translate(-50%, -50%)';
-            cb(0, 0);
+        const end = e => {
+            if (e.pointerId === this.pointer) this.reset();
         };
-
-        base.addEventListener('touchstart', start, { passive: false });
-        window.addEventListener('touchmove', move, { passive: false });
-        window.addEventListener('touchend', end);
-        base.addEventListener('mousedown', start);
-        window.addEventListener('mousemove', move);
-        window.addEventListener('mouseup', end);
+        const blur = () => this.reset();
+        const handlers = { pointerdown: start, pointermove: move, pointerup: end,
+            pointercancel: end, lostpointercapture: end };
+        for (const [name, fn] of Object.entries(handlers)) base.addEventListener(name, fn);
+        window.addEventListener('blur', blur);
         this._cleanup = () => {
-            base.removeEventListener('touchstart', start);
-            window.removeEventListener('touchmove', move);
-            window.removeEventListener('touchend', end);
-            base.removeEventListener('mousedown', start);
-            window.removeEventListener('mousemove', move);
-            window.removeEventListener('mouseup', end);
+            this.reset();
+            for (const [name, fn] of Object.entries(handlers)) base.removeEventListener(name, fn);
+            window.removeEventListener('blur', blur);
         };
+    }
+
+    reset() {
+        if (this.pointer === null) return;
+        const id = this.pointer;
+        this.pointer = null;
+        if (this.base.hasPointerCapture(id)) this.base.releasePointerCapture(id);
+        this.knob.style.transform = 'translate(-50%, -50%)';
+        this.cb(0, 0);
     }
 
     _update(x, y) {

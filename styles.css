@@ -1664,3 +1664,192 @@ body.cb-mode .exp-fill {
 .boss-meter {clear:both;height:6px;border-radius:4px;background:#363551;margin-top:4px;overflow:hidden;}
 .boss-meter i {display:block;height:100%;background:var(--boss);}
 .boss-mini.slain {filter:grayscale(1);opacity:.53;}
+
+/* Touch layouts keep camera pixels square and controls inside the safe area. */
+@media (pointer: coarse) {
+    body {
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        touch-action: manipulation;
+    }
+    #gameContainer { container-type:size; background:#0c1021; border-radius:0; }
+    #gameCanvas { position:absolute; inset:0; margin:auto; width:min(100cqw,150cqh); height:auto; aspect-ratio:3/2; touch-action:none; }
+    #specialSkillBtn {display:none;}
+    #btnPause {width:44px;height:44px;font-size:19px;}
+    #topLeft,#topRight,#bottomLeft {padding:0;font-size:12px;line-height:1.35;}
+    #topRight {flex-direction:row;align-items:center;gap:8px;top:6px;}
+    #topLeft {top:8px;}
+    #topLeft .bar-label {font-size:12px;margin:3px 0;}
+    #topLeft>.bar-label:nth-child(2),#waveLabel,#highScore {display:none;}
+    .exp-bar,.hp-bar {width:clamp(95px,18cqw,158px);height:9px;}
+    #runStatus,#glassMark {font-size:11px;}
+    #joystickBase {
+        display:grid;
+        width:min(var(--touch-button-size),32cqmin);
+        height:auto;aspect-ratio:1;
+        left:16px; bottom:14px;
+        background:radial-gradient(circle,#6383a829 35%,#1c284275 36%,#34456780 67%,#0b112582 68%);
+        border:2px solid #c2dbff75;
+    }
+    #joystickKnob {width:42%;height:42%;background:#a6c7eb88;border-color:#deedffd9;}
+    #weaponIcons, #passiveIcons {flex-wrap:nowrap;pointer-events:auto;overflow-x:auto;touch-action:pan-x;gap:5px;padding:5px;scrollbar-width:none;}
+    #weaponIcons {bottom:5px;right:6px;max-width:44%;justify-content:safe flex-end;}
+    #passiveIcons {position:absolute;right:6px;margin:0;}
+    #bottomLeft {position:static;}
+    #gameContainer:has(#startScreen:not([style*="display: none"])) .ach-toast-host {display:none;}
+    #bottomLeft>div:not(#passiveIcons) {position:absolute;left:10px;}
+    #bottomLeft>div:first-child {top:70px;}
+    #bottomLeft .hp-bar {top:89px;}
+    #glassMark {top:101px;}
+    #runStatus {top:117px;max-width:25%;}
+    #passiveIcons {bottom:48px;max-width:38%;}
+    .chip-row .chip {flex:0 0 31px;width:31px;height:31px;font-size:15px;}
+    .chip .chip-lvl {font-size:10px;}
+    #bossHud {width:44%;top:3px;padding:4px;}
+    #bossHudName {font-size:11px;}
+    #eventTag:not(:empty) {top:19%;font-size:11px;padding:3px 7px;white-space:normal;text-align:center;width:max-content;max-width:60%;pointer-events:none;}
+    .ach-toast-host {left:auto;right:6px;top:16%;width:25%;gap:2px;}
+    .ach-toast-host .ach-toast {padding:4px 6px;}
+    .ach-toast-host .ach-desc {display:none;}
+    .ach-toast-host .ach-name {font-size:11px;}
+    #startScreen {overflow-y:auto;touch-action:pan-y;}
+    #startScreen.preparing .edition {display:none;}
+    #startScreen #btnSettings {width:44px;height:44px;font-size:24px;}
+    #startScreen .title-panel button {min-height:42px;font-size:clamp(15px,2cqw,21px);padding:5px 10px;}
+    #startScreen #titleArt {object-fit:cover;}
+    .prep {max-height:100%;overflow:auto;padding:12px 3px;scrollbar-width:none;}
+    #startScreen .prep>.back,#btnDeploy {font-size:16px!important;min-height:44px;}
+    #startScreen .build-mode-name,.run-modes b {font-size:15px;}
+    #startScreen .build-mode-desc,#startScreen .run-modes button,.run-modes .mode-advice,.prep .build-mode-title {font-size:12px;}
+    .run-modes .author-pick {font-size:12px;padding:2px 6px;}
+    .author-pick svg {width:14px;}
+    .overlay,.tutorial-offer,.settings-card,.overlay-card,#checkpoint,#runReward,.reward-content {touch-action:pan-y;}
+    .overlay-card,.tutorial-offer-card,.settings-card {min-width:0;width:min(94%,560px);max-height:94%;overflow:auto;padding:16px;}
+    .btn,.pass-draft,.reward-note button {min-height:42px;}
+    #checkpoint:not([hidden]),#runReward:not([hidden]),#levelUpMenu {
+        position:absolute; inset:0;max-height:100%;overflow:auto;
+    }
+    #checkpoint:not([hidden]) {padding:10px;place-items:safe center;}
+    #runReward .reward-content,#levelUpMenu .levelup {max-height:100%;padding:12px;overflow-y:auto;}
+    #runReward .gift kbd,.upgrade-keys:not(:has(.pass-draft)),.checkpoint-actions kbd {display:none;}
+    #runReward .gift {padding:12px 8px;gap:10px;}
+    .rewards {gap:10px;}
+    #runReward .gift span,.reward-note {font-size:13px;line-height:1.45;}
+    #runReward .reward-note {margin:12px 0 5px;}
+    #runReward .gift:hover,.upgrade-option:hover,.upgrade-option:focus {transform:none;}
+    #upgradeOptions .play-sample {font-size:11px;padding:4px 7px;}
+    #upgradeOptions .track {margin-top:2px;padding:3px 0;font-size:12px;}
+    .tutorial-banner {top:17%;width:60%;padding:7px 10px;font-size:12px;z-index:7;}
+    .tutorial-banner button {pointer-events:auto;background:#373054;border:1px solid #8983bb;color:#fff;border-radius:6px;padding:6px 12px;margin-top:5px;}
+    #gameContainer:has(.overlay[style*="display: flex"],#runReward:not([hidden]),#checkpoint:not([hidden])) #joystickBase {visibility:hidden;}
+}
+@media (pointer:coarse) and (orientation:portrait) {
+    #gameCanvas {width:min(100cqw,55cqh);aspect-ratio:5/6;bottom:5%;}
+    #gameContainer:has(#endlessHud:not([hidden])) #gameCanvas {top:6%;}
+    #startScreen #titleArt {object-position:80% center;filter:brightness(.7);}
+    #startScreen.preparing #titleArt {filter:brightness(.22) blur(4px);}
+    #startScreen .title-panel {width:78%;left:11%;gap:12px;top:10%;bottom:6%;align-content:end;}
+    #startScreen h1 {font-size:14cqw;position:absolute;top:4%;width:100%;}
+    #startScreen .engrave {font-size:13px;position:absolute;top:0;width:100%;}
+    #startScreen h2 {font-size:26px;letter-spacing:2px;margin:6px 0 23px;}
+    #startScreen .title-panel button {font-size:18px;min-height:48px;background-color:#121b34e8;}
+    .edition {font-size:10px;bottom:1.5%;}
+    #deploy {width:94%;}
+    .run-modes {gap:8px;}
+    #startScreen .run-modes button {padding:16px 7px 10px;gap:7px;}
+    .run-modes b {font-size:17px;}
+    .prep .build-mode-grid {grid-template-columns:1fr 1fr;gap:8px;}
+    .prep #buildModePicker {margin:16px 0;}
+    .prep .build-mode-title {font-size:14px;margin:8px 0;}
+    #startScreen .hero-portrait {width:clamp(50px,9dvh,85px);height:auto;}
+    #startScreen .build-mode-card {padding:7px;gap:3px;}
+    #btnDeploy {min-width:55%;}
+    #startScreen .prep>.back {min-width:34%;}
+    #topLeft {width:58%;display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center;}
+    #topLeft .exp-bar {width:100%;}
+    #topRight {top:4px;gap:5px;}
+    #bottomLeft>div:first-child {top:55px;}
+    #bottomLeft .hp-bar {top:74px;width:43%;}
+    #glassMark {top:87px;}
+    #runStatus {top:55px;left:auto!important;right:10px;max-width:48%;text-align:right;}
+    #bossHud,#endlessHud {top:12.5%;width:96%;}
+    #endlessHud .boss-mini {padding:3px 4px;}
+    #endlessHud canvas {display:none;}
+    .round-label {font-size:11px;}
+    #eventTag:not(:empty) {top:calc(47.5% + min(60cqw,33cqh) + 2px);max-width:96%;font-size:12px;}
+    #joystickBase {bottom:3%;left:6%;width:min(var(--touch-button-size),35cqw,16cqh);}
+    #weaponIcons,#passiveIcons {width:51%;max-width:51%;right:3%;justify-content:flex-start;}
+    #weaponIcons {bottom:3%;}
+    #passiveIcons {bottom:calc(3% + 45px);}
+    .chip-row .chip {flex-basis:28px;width:28px;height:28px;}
+    .ach-toast-host {width:42%;top:26%;}
+    #runReward h2 {margin:6px auto 12px;}
+    #runReward .engrave {font-size:13px;}
+    .rewards {display:grid;padding:5px 4px;grid-template-columns:minmax(0,1fr);}
+    #runReward:not(.learn) .gift {width:100%;display:grid;grid-template-columns:36% 1fr;align-items:center;text-align:left;padding:12px;gap:6px 12px;}
+    #runReward .gift :is(canvas,.sigil) {grid-row:1/3;justify-self:center;}
+    #runReward .gift .sigil {width:62px;height:62px;font-size:30px;}
+    #runReward.learn .gift {width:100%;}
+    #runReward .gift.chosen {transform:none;}
+    #upgradeOptions,#upgradeOptions.four {grid-template-columns:minmax(0,1fr);gap:8px;}
+    #upgradeOptions .upgrade-option.sealed {min-height:96px;display:flex;gap:2px;padding:6px;}
+    #upgradeOptions .sealed strong {font-size:24px;}
+    #upgradeOptions .upgrade-art {height:78px;}
+    #upgradeOptions .upgrade-copy {padding:4px 7px 8px;}
+    #upgradeOptions .upgrade-head {padding:5px 10px 2px;}
+    #upgradeOptions .upgrade-option .syn-tag {font-size:11px;margin:2px 0;}
+    #upgradeOptions .upgrade-option .desc {line-height:1.3;margin-top:2px;}
+    .checkpoint-actions {gap:10px;}
+    .checkpoint-actions button {font-size:14px;}
+    .tutorial-banner {top:18%;width:90%;}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:550px) {
+    #startScreen .title-panel {width:34%;left:7%;}
+    #startScreen h1 {font-size:6cqw;margin-bottom:1cqw;}
+    #startScreen .engrave,.edition {font-size:11px;}
+    #deploy {width:90%;}
+    #deploy h2 {font-size:19px;margin:0 0 13px;}
+    .run-modes .mode-advice {display:none;}
+    #startScreen .run-modes button {padding:8px 4px;gap:2px;}
+    #startScreen .hero-portrait {width:50px;height:50px;}
+    .prep #buildModePicker {margin:6px 0 8px;}
+    #startScreen .build-mode-card {padding:4px;}
+    #startScreen .build-mode-desc {line-height:1.25;}
+    #runReward h2,#levelUpTitle {font-size:20px;margin:4px 0 8px;}
+    #runReward .gift .sigil {width:54px;height:54px;font-size:26px;}
+    #runReward .gift {gap:6px;padding:10px;}
+    #runReward .rewards {padding:6px;}
+    #runReward .gift canvas {max-height:28dvh;object-fit:contain;}
+    #upgradeOptions,#upgradeOptions.four {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;}
+    #upgradeOptions.four {grid-template-columns:repeat(4,minmax(0,1fr));}
+    #upgradeOptions .upgrade-option {display:flex;align-items:stretch;}
+    #upgradeOptions .upgrade-head {font-size:11px;padding:5px;}
+    #upgradeOptions .upgrade-head kbd {height:18px;width:18px;font-size:12px;}
+    #upgradeOptions .upgrade-art {height:20dvh;}
+    #upgradeOptions .stat-emblem {width:14dvh;height:14dvh;font-size:8dvh;}
+    #upgradeOptions .upgrade-copy {padding:4px 6px;}
+    #upgradeOptions .name {font-size:16px;}
+    #upgradeOptions .desc,#upgradeOptions .syn-tag {font-size:12px;margin:2px 0;line-height:1.2;}
+    #upgradeOptions .upgrade-rank {display:none;}
+    #upgradeHint {font-size:12px;margin-top:7px;}
+    .checkpoint-card {padding:10px 18px;}
+    .checkpoint-card .checkpoint-medal {display:none;}
+    .checkpoint-card h2,.checkpoint-card h3,.checkpoint-actions {margin:6px 0;}
+    .checkpoint-stats {padding:6px;}
+    .checkpoint-card p {font-size:13px;}
+}
+
+@media (pointer:coarse) and (orientation:portrait) and (max-height:720px) {
+    #deploy {padding:6px 3px;}
+    #deploy h2 {font-size:22px;margin:0 0 14px;}
+    #deploy .mode-advice {display:none;}
+    #deploy #buildModePicker {margin:7px 0 12px;}
+    #startScreen .build-mode-card {padding:5px;}
+    #gameCanvas {width:min(100cqw,49cqh);bottom:2%;}
+    #eventTag:not(:empty) {top:79%;font-size:11px;}
+    #joystickBase {bottom:1.5%;width:min(var(--touch-button-size),15cqh);}
+    #weaponIcons {bottom:1%;}
+    #passiveIcons {bottom:calc(1% + 37px);}
+    #runStatus {top:52px;}
+    #bossHud,#endlessHud {top:16%;}
+    #gameContainer:has(#endlessHud:not([hidden])) #gameCanvas {top:0;}
+}

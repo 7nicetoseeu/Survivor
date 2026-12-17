@@ -4,7 +4,7 @@ import { Enemy } from './entities.js';
 import { sample, pick, text } from './run-rules.js';
 import { t } from './i18n.js';
 
-const {ARENA_WIDTH:W, ARENA_HEIGHT:H,CANVAS_WIDTH:vw,CANVAS_HEIGHT:vh} = CONFIG;
+const {ARENA_WIDTH:W, ARENA_HEIGHT:H} = CONFIG;
 const tau = Math.PI*2;
 const clamp = (v,l,h) => Math.max(l,Math.min(h,v));
 export const EVENTS = {
@@ -18,6 +18,7 @@ export const EVENTS = {
 };
 const label = id => text(...EVENTS[id].slice(1,3));
 const hint = id => text(...EVENTS[id].slice(3));
+const MAZE_BUILD_TIME = 0.28;
 const ORBIT_RADIUS = 150;
 const MIN_RADIUS = 140;
 const ZONE_RADII = [650, 550, 450, 350, 230, MIN_RADIUS];
@@ -121,7 +122,7 @@ function overlap(e,w) {
 }
 export class EventDirector {
     constructor() {
-        this.nextAt=60; this.deck=[]; this.walls=[]; this.flash=0;
+        this.nextAt=60; this.deck=[]; this.walls=[]; this.flash=0; this.build=0;
     }
     outsideZone(p, now) {
         const a = this.current;
@@ -158,7 +159,7 @@ export class EventDirector {
             this.walls = labyrinth(p,Math.floor(Math.random()*4));
             // Move the player only if a wall would materialize on them near a map edge.
             if (this.blocked(p)) Object.assign(p, cellCenter(cellOf(p,this.center),this.center));
-            this.build=g._reducedMotion()?0:0.28;
+            this.build = g._reducedMotion() ? 0 : MAZE_BUILD_TIME;
         }
         if (id === 'zone') {
             a.openingSpeed = p.openingSpeed ?? CONFIG.PLAYER_SPEED;
@@ -208,6 +209,8 @@ export class EventDirector {
         return text('释放了','Released ')+t(`boss_${def.id}_name`);
     }
     finish(g,message='') {
+        const vw = g.canvas?.width ?? CONFIG.CANVAS_WIDTH;
+        const vh = g.canvas?.height ?? CONFIG.CANVAS_HEIGHT;
         if(this.current.id!=='warp')g._updateCamera?.();
         const {worldX:x,worldY:y}=g.camera;
         const a=this.current;
@@ -264,7 +267,7 @@ export class EventDirector {
     world(c,g) {
         const a=this.current;if(!a)return;
         c.save();
-        if (a.id === 'maze') drawMaze(c, this.center, this.walls, 1-(this.build||0)/0.28);
+        if (a.id === 'maze') drawMaze(c, this.center, this.walls, 1 - this.build / MAZE_BUILD_TIME);
         if(a.id==='zone') {
             const z=safeZone(a,a.age);
             c.fillStyle='#adce382b';c.beginPath();c.rect(-100,-100,W+200,H+200);c.moveTo(z.x+z.r,z.y);c.arc(z.x,z.y,z.r,0,tau);c.fill('evenodd');
@@ -291,7 +294,22 @@ export class EventDirector {
         }
         c.restore();
     }
+    outline(c) {
+        if (this.build > 0) return;
+        c.save();
+        for (const wall of this.walls) {
+            const {x,y,w,h,outer} = wall;
+            c.strokeStyle = '#090d1cce';
+            c.lineWidth = 4;
+            c.strokeRect(x+2,y+2,w-4,h-4);
+            c.strokeStyle = outer ? '#ffcf71' : '#c1e0ff';
+            c.lineWidth = 1.6;
+            c.strokeRect(x+2,y+2,w-4,h-4);
+        }
+        c.restore();
+    }
     screen(c,g) {
+        const {width:vw,height:vh} = c.canvas;
         const a=this.current,p=g.player,x=p.x-g.camera.worldX,y=p.y-g.camera.worldY;
         c.save();
         if(a?.id==='night') {
@@ -318,7 +336,10 @@ export class EventDirector {
         const status = a?.id === 'maze' ? text('敌人和弹丸可穿墙','Foes and shots pass through') :
             this.outsideZone(p,g.gameTime) ? text('圈外 · 移速 −90%','Outside · Speed −90%') :
             a?.id === 'siege' ? text(`第 ${a.pulse || 1}/3 波`, `Wave ${a.pulse || 1}/3`) : '';
-        const msg=[a?`◇ ${label(a.id)}  ${Math.ceil(EVENTS[a.id][0]-a.age)}s`:'',status,this.next?`${Math.ceil(this.nextAt-g.gameTime)}s · ${label(this.next)} — ${hint(this.next)}`:''].filter(Boolean).join('    /    ');
+        const current = a ? `◇ ${label(a.id)}  ${Math.ceil(EVENTS[a.id][0]-a.age)}s` : '';
+        const next = this.next ? `${Math.ceil(this.nextAt-g.gameTime)}s · ${label(this.next)}` : '';
+        const msg = [current, this.next ? next : status, !a && this.next ? hint(this.next) : '']
+            .filter(Boolean).join('   /   ');
         if(tag&&tag.textContent!==msg){tag.textContent=msg;tag.title=hint(this.next||a?.id||'siege');}
     }
 }
